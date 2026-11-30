@@ -196,18 +196,20 @@ impl Hub {
             ui.label(job);
         });
         ui.add_space(6.0);
+        let crowded = self.disks.available && ui.available_width() < 470.0;
         ui.horizontal(|ui| {
             self.page_tabs(ui);
+            if crowded {
+                return;
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let label = if checking { "checking" } else { "update" };
-                if ui.add(Key::new(label).outline(VALUE).enabled(!checking)).clicked() {
-                    acts.push(Act::Check);
-                }
-                if ui.add(Key::new("settings").outline(VALUE)).clicked() {
-                    acts.push(Act::Settings);
-                }
+                self.narrow_buttons(ui, acts, checking);
             });
         });
+        if crowded {
+            ui.add_space(6.0);
+            ui.horizontal(|ui| self.narrow_buttons(ui, acts, checking));
+        }
         if !self.agent.open && !self.disks.open {
             ui.add_space(6.0);
             let r = egui_bench::form::field(ui, &mut self.search, "search tools");
@@ -216,6 +218,16 @@ impl Hub {
             if r.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.search.clear();
             }
+        }
+    }
+
+    fn narrow_buttons(&mut self, ui: &mut Ui, acts: &mut Vec<Act>, checking: bool) {
+        let label = if checking { "checking" } else { "update" };
+        if ui.add(Key::new(label).outline(VALUE).enabled(!checking)).clicked() {
+            acts.push(Act::Check);
+        }
+        if ui.add(Key::new("settings").outline(VALUE)).clicked() {
+            acts.push(Act::Settings);
         }
     }
 
@@ -1363,5 +1375,126 @@ mod tests {
     fn a_release_date_reads_as_a_day() {
         assert_eq!(date("2026-10-02T09:00:00Z").as_deref(), Some("2 Oct 2026"));
         assert_eq!(date("nonsense"), None);
+    }
+
+    fn disk_rows() -> Vec<bench_disks::Row> {
+        let row = |uuid: &str, label: &str, fstype: &str| bench_disks::Row {
+            uuid: uuid.into(),
+            label: label.into(),
+            model: "QEMU HARDDISK".into(),
+            size: 268_435_456,
+            fstype: fstype.into(),
+            device: "/dev/vdb".into(),
+            supported: true,
+            present: true,
+            ..Default::default()
+        };
+        vec![
+            bench_disks::Row {
+                known: true,
+                auto: true,
+                path: Some("/media/bench/photos_1a2b3c4d".into()),
+                mountpoint: Some("/media/bench/photos_1a2b3c4d".into()),
+                mounted_ro: true,
+                dirty: true,
+                ..row("1a2b3c4d-5e6f-7a8b-9c0d-112233445566", "PHOTOS", "ext4")
+            },
+            bench_disks::Row {
+                known: true,
+                writable: true,
+                tools: true,
+                path: Some("/media/bench/card_abcd1234".into()),
+                mountpoint: Some("/media/bench/card_abcd1234".into()),
+                ..row("ABCD-1234", "CARD", "exfat")
+            },
+            row("0123456789ABCDEF", "Windows", "ntfs"),
+            bench_disks::Row {
+                supported: false,
+                note: Some("LVM, not supported yet".into()),
+                ..row("lvm-uuid-0001", "", "LVM2_member")
+            },
+            bench_disks::Row {
+                present: false,
+                known: true,
+                model: String::new(),
+                size: 0,
+                path: Some("/media/bench/backup_77aa88bb".into()),
+                ..row("77aa88bb-0000", "BACKUP", "xfs")
+            },
+        ]
+    }
+
+    #[test]
+    fn the_disks_page_fits_phone_and_desktop() {
+        for size in [[1280.0, 800.0], [390.0, 844.0], [412.0, 900.0]] {
+            let mut shown = hub();
+            shown.search.clear();
+            shown.disks.available = true;
+            shown.disks.open = true;
+            shown.disks.rows = disk_rows();
+            let mut h = render(shown, size);
+            let image = h.render().unwrap();
+            let dir = std::env::var("BENCH_SHOTS")
+                .unwrap_or_else(|_| std::env::temp_dir().display().to_string());
+            image.save(format!("{dir}/disks-{}x{}.png", size[0], size[1])).unwrap();
+            assert_header_fits(&h, size);
+            let size = [size[0], 3000.0];
+            let mut tall = hub();
+            tall.search.clear();
+            tall.disks.available = true;
+            tall.disks.open = true;
+            tall.disks.rows = disk_rows();
+            let h = render(tall, size);
+            let text = painted(&h);
+            for want in [
+                "mounted read-only at /media/bench/photos_1a2b3c4d because the disk was not shut down cleanly",
+                "mounted at /media/bench/card_abcd1234, writes allowed",
+                "tool data is kept on this disk",
+                "lvm, not supported yet",
+                "not in this machine",
+                "allow writes",
+                "forget",
+                "open",
+                "unmount",
+                "disks",
+            ] {
+                assert!(text.contains(want), "{size:?}: no {want:?} in {text}");
+            }
+            let screen = Rect::from_min_size(Pos2::ZERO, size.into());
+            for (t, rect, _) in header_labels_all(&h) {
+                assert!(
+                    rect.right() <= screen.right() + 0.5,
+                    "{size:?}: {t:?} runs off the right edge {rect:?}"
+                );
+            }
+        }
+    }
+
+    fn header_labels_all(h: &Harness<'_, Hub>) -> Vec<(String, Rect, usize)> {
+        fn walk(s: &egui::Shape, out: &mut Vec<(String, Rect, usize)>) {
+            match s {
+                egui::Shape::Text(t) => {
+                    let rect = t.galley.rect.translate(t.pos.to_vec2());
+                    out.push((t.galley.text().to_lowercase(), rect, t.galley.rows.len()));
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        let mut all = Vec::new();
+        for c in &h.output().shapes {
+            if c.clip_rect.width() > 0.0 {
+                walk(&c.shape, &mut all);
+            }
+        }
+        all
+    }
+
+    #[test]
+    fn the_disks_tab_shows_only_on_the_image() {
+        let mut hub = hub();
+        hub.search.clear();
+        let h = render(hub, [1280.0, 800.0]);
+        assert!(!header_labels(&h).iter().any(|(t, _, _)| t == "disks"));
     }
 }
