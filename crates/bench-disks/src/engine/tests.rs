@@ -72,7 +72,9 @@ impl Rig {
         self.dir.path().join("disks.toml")
     }
     fn engine(&self) -> Engine {
-        Engine::open(Box::new(self.world.clone()), self.reg()).unwrap()
+        let mut e = Engine::open(Box::new(self.world.clone()), self.reg()).unwrap();
+        e.held = self.dir.path().join("held");
+        e
     }
     fn calls(&self) -> Vec<String> {
         std::mem::take(&mut self.world.0.borrow_mut().calls)
@@ -325,6 +327,28 @@ fn a_writable_disk_whose_top_folder_is_not_ours_says_so() {
         rig.engine().rows().unwrap()[0].state(),
         "mounted read-only at /media/bench/spare_s1"
     );
+}
+
+#[test]
+fn an_unmounted_auto_disk_stays_unmounted_when_udisks_rescans() {
+    let rig = Rig::new(vec![fs("a1", "DATA", "ext4", "vdb")]);
+    rig.engine().mount("a1", None).unwrap();
+    rig.engine().unmount("a1").unwrap();
+    rig.calls();
+    assert!(rig.engine().scan().unwrap().is_empty());
+    assert!(rig.calls().is_empty());
+    assert!(rig.engine().rows().unwrap()[0].known);
+    rig.engine().mount("a1", None).unwrap();
+    rig.engine().unmount("a1").unwrap();
+    rig.engine().mount("a1", None).unwrap();
+    assert!(rig.engine().registry.get("a1").unwrap().auto);
+    rig.engine().unmount("a1").unwrap();
+    rig.swap(vec![]);
+    rig.engine().scan().unwrap();
+    rig.swap(vec![fs("a1", "DATA", "ext4", "vdc")]);
+    rig.calls();
+    rig.engine().scan().unwrap();
+    assert_eq!(rig.calls(), vec!["mount a1 /media/bench/data_a1 ro,nosuid,nodev,noauto,nofail"]);
 }
 
 #[test]

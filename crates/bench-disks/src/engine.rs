@@ -77,6 +77,25 @@ pub struct Engine {
     pub registry: Registry,
     pub path: PathBuf,
     pub backend: Box<dyn Udisks>,
+    pub held: PathBuf,
+}
+
+pub fn held_path() -> PathBuf {
+    let dir = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir());
+    dir.join("bench-disks-held")
+}
+
+fn read_held(path: &Path) -> BTreeSet<String> {
+    std::fs::read_to_string(path)
+        .map(|t| t.lines().filter(|l| !l.is_empty()).map(str::to_string).collect())
+        .unwrap_or_default()
+}
+
+fn write_held(path: &Path, held: &BTreeSet<String>) -> io::Result<()> {
+    let text: String = held.iter().map(|u| format!("{u}\n")).collect();
+    crate::model::atomic_write(path, text.as_bytes())
 }
 
 pub fn hidden(b: &Block) -> bool {
@@ -109,7 +128,16 @@ pub fn allowed_path(path: &str) -> bool {
 impl Engine {
     pub fn open(backend: Box<dyn Udisks>, path: PathBuf) -> Result<Self, EngineError> {
         let registry = Registry::load(&path)?;
-        Ok(Self { registry, path, backend })
+        Ok(Self { registry, path, backend, held: held_path() })
+    }
+
+    fn hold(&self, uuid: &str, on: bool) -> Result<(), EngineError> {
+        let mut held = read_held(&self.held);
+        let changed = if on { held.insert(uuid.to_string()) } else { held.remove(uuid) };
+        if changed {
+            write_held(&self.held, &held)?;
+        }
+        Ok(())
     }
 
     fn begin(&mut self) -> Result<Option<File>, EngineError> {
@@ -200,6 +228,7 @@ impl Engine {
         let blocks = self.backend.blocks()?;
         let mut actions = Vec::new();
         let mut changed = false;
+        let held = read_held(&self.held);
         for b in blocks.iter().filter(|b| !hidden(b)) {
             let Some(disk) = self.registry.get(&b.uuid).cloned() else { continue };
             if disk.label != b.label || disk.fstype != b.fstype || disk.last_seen != today() {
@@ -210,6 +239,7 @@ impl Engine {
                 changed = true;
             }
             if !disk.auto
+                || held.contains(&b.uuid)
                 || !b.mounted.is_empty()
                 || note_for(b).is_some()
                 || b.usage != "filesystem"
@@ -230,6 +260,11 @@ impl Engine {
             }
         }
         let present: BTreeSet<&str> = blocks.iter().map(|b| b.uuid.as_str()).collect();
+        let still: BTreeSet<String> =
+            held.iter().filter(|u| present.contains(u.as_str())).cloned().collect();
+        if still != held {
+            write_held(&self.held, &still)?;
+        }
         for disk in &self.registry.disks {
             if !present.contains(disk.uuid.as_str())
                 && disk.path.starts_with(DEFAULT_MEDIA)
@@ -325,14 +360,17 @@ impl Engine {
             d.auto = true;
         }
         self.save()?;
+        self.hold(uuid, false)?;
         Ok(path)
     }
 
     pub fn unmount(&mut self, uuid: &str) -> Result<String, EngineError> {
+        let _lock = self.begin()?;
         let b = self.find(uuid)?;
         let Some(m) = b.mounted.first().cloned() else {
             return fail("not mounted");
         };
+        self.hold(uuid, true)?;
         self.backend.unmount(&b)?;
         if m.starts_with(DEFAULT_MEDIA) {
             remove_empty_dir(&m);
