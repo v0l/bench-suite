@@ -40,6 +40,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_usb_scripts_are_committed_executable() {
+        let run = std::process::Command::new("git")
+            .args(["ls-files", "-s", "--", "usb"])
+            .output()
+            .expect("run git");
+        assert!(run.status.success(), "git ls-files usb: {:?}", run.status);
+        let image_run =
+            ["usb/rootfs/usr/lib/bench-suite/launch", "usb/rootfs/usr/lib/bench-suite/session"];
+        let mut not_executable = vec![];
+        for line in String::from_utf8_lossy(&run.stdout).lines() {
+            let (mode, rest) = line.split_once(' ').unwrap();
+            let path = rest.split_once('\t').map(|(_, p)| p).unwrap_or_default();
+            let script = path.ends_with(".sh") || image_run.contains(&path);
+            if script && mode != "100755" {
+                not_executable.push(format!("{path} is {mode} in git"));
+            }
+        }
+        assert!(
+            not_executable.is_empty(),
+            "the image or CI runs these directly, not executable in git: {}",
+            not_executable.join("; ")
+        );
+    }
+
+    #[test]
     fn the_seed_folder_is_read_from_the_image_config() {
         let text = "# bench suite usb image\nversion = \"v0.9.1\"\nseed = \"/usr/lib/bench-suite/seed\" # tools\n";
         assert_eq!(parse(text), Some(PathBuf::from("/usr/lib/bench-suite/seed")));
