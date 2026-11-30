@@ -1,0 +1,4 @@
+ACTION=="remove", GOTO="bench_disks_end"
+SUBSYSTEM!="block", GOTO="bench_disks_end"
+ENV{ID_FS_TYPE}=="ext3|ext4|exfat|ntfs", IMPORT{program}="/usr/lib/bench-suite/bench-disks probe $devnode $env{ID_FS_TYPE}"
+LABEL="bench_disks_end"

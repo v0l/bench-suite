@@ -57,11 +57,23 @@ window#waybar {
     color: #67461a;
 }
 
+#custom-disks,
 #network,
 #clock,
 #custom-power {
     padding: 0 12px;
     color: #8b929c;
+}
+
+#custom-disks {
+    background: #2a2e35;
+    color: #d5dbe3;
+    margin-right: 4px;
+}
+
+#custom-disks:hover {
+    background: #353a43;
+    color: #f5a63b;
 }
 
 #clock {

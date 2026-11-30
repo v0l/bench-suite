@@ -1,0 +1,3 @@
+#!/bin/sh
+printf 'disks\n' >"$XDG_RUNTIME_DIR/bench-suite-page"
+exec /usr/lib/bench-suite/focus-launcher

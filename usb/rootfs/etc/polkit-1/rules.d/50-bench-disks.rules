@@ -1,0 +1,18 @@
+polkit.addRule(function (action, subject) {
+    var allowed = [
+        "org.freedesktop.udisks2.filesystem-mount",
+        "org.freedesktop.udisks2.filesystem-mount-system",
+        "org.freedesktop.udisks2.filesystem-mount-other-seat",
+        "org.freedesktop.udisks2.filesystem-unmount-others",
+        "org.freedesktop.udisks2.filesystem-fstab",
+        "org.freedesktop.udisks2.encrypted-unlock",
+        "org.freedesktop.udisks2.encrypted-unlock-system",
+        "org.freedesktop.udisks2.encrypted-unlock-other-seat",
+        "org.freedesktop.udisks2.encrypted-lock-others",
+        "org.freedesktop.udisks2.modify-system-configuration"
+    ];
+    if (allowed.indexOf(action.id) >= 0 && subject.user == "bench" && subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

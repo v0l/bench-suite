@@ -3,21 +3,28 @@
 # read-only zstd squashfs root holding Debian 13, labwc, waybar, greetd and every tool in tools.lock.
 # Runs as root in a debian:trixie container (see .github/workflows/ci.yml).
 #
-#   usb/build.sh [--launcher PATH] [--out DIR]
+#   usb/build.sh [--launcher PATH] [--disks PATH] [--out DIR]
 #
 # --launcher puts a locally built bench-suite in the image instead of the pinned release.
+# --disks is the bench-disks helper; by default the one beside --launcher.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 out=${OUT:-$here/../target/usb}
 launcher=""
+disks=""
 while [ $# -gt 0 ]; do
     case $1 in
         --launcher) launcher=$(realpath "$2"); shift 2 ;;
+        --disks) disks=$(realpath "$2"); shift 2 ;;
         --out) out=$2; shift 2 ;;
         *) echo "unknown argument $1" >&2; exit 2 ;;
     esac
 done
+if [ -z "$disks" ] && [ -n "$launcher" ] && [ -x "$(dirname "$launcher")/bench-disks" ]; then
+    disks=$(dirname "$launcher")/bench-disks
+fi
+[ -x "$disks" ] || { echo "no bench-disks helper: pass --disks PATH" >&2; exit 2; }
 mkdir -p "$out"
 out=$(realpath "$out")
 work=${WORK:-$out/work}
@@ -126,7 +133,12 @@ cp -r --no-preserve=ownership "$here/rootfs/." "$root/"
 chown -R root:root "$root/etc" "$root/usr/lib/bench-suite" "$root/usr/share/bench-suite"
 chmod 0755 "$root/usr/lib/bench-suite/launch" "$root/usr/lib/bench-suite/session" \
     "$root/usr/lib/bench-suite/grow-data" "$root/usr/lib/bench-suite/report" \
-    "$root/usr/lib/bench-suite/focus-launcher" "$root/usr/lib/bench-suite/graphics"
+    "$root/usr/lib/bench-suite/focus-launcher" "$root/usr/lib/bench-suite/graphics" \
+    "$root/usr/lib/bench-suite/open-disks"
+install -m 0755 "$disks" "$root/usr/lib/bench-suite/bench-disks"
+ln -sf /usr/lib/bench-suite/bench-disks "$root/usr/local/bin/bench-disks"
+chmod 0644 "$root/etc/polkit-1/rules.d/50-bench-disks.rules"
+chroot "$root" chown root:polkitd /etc/polkit-1/rules.d 2>/dev/null || true
 install -D -m 0644 "$here/../assets/icons/bench-suite.svg" \
     "$root/usr/share/icons/hicolor/scalable/apps/bench-suite.svg"
 chroot "$root" gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
@@ -134,6 +146,7 @@ chroot "$root" useradd --create-home --shell /bin/bash --comment "bench suite" b
 chroot "$root" passwd --lock bench
 chroot "$root" passwd --lock root
 chroot "$root" systemctl enable greetd.service bench-grow-data.service bench-report.service
+chroot "$root" systemctl --global enable bench-disks.service
 chroot "$root" systemctl set-default graphical.target
 chroot "$root" systemctl mask seatd.service getty@tty1.service 2>/dev/null || true
 echo bench >"$root/etc/hostname"
@@ -177,9 +190,10 @@ ukify inspect "$esp/EFI/Linux/bench-suite-$suite_tag.efi" | grep -A3 -E '^\.(pro
 say "data"
 bench_uid=$(chroot "$root" id -u bench)
 bench_gid=$(chroot "$root" id -g bench)
-mkdir -p "$work/data/home" "$work/data/NetworkManager" "$work/data/bluetooth"
+mkdir -p "$work/data/home" "$work/data/NetworkManager" "$work/data/bluetooth" "$work/data/disks"
 cp -a "$root/home/bench/." "$work/data/home/"
-chown -R "$bench_uid:$bench_gid" "$work/data/home"
+chown -R "$bench_uid:$bench_gid" "$work/data/home" "$work/data/disks"
+ln -s disks/disks.toml "$work/data/disks.toml"
 chmod 0700 "$work/data/NetworkManager" "$work/data/bluetooth"
 
 say "disk"

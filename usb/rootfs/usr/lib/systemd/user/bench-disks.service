@@ -1,0 +1,12 @@
+[Unit]
+Description=Mount the disks the bench suite remembers
+After=dbus.socket
+
+[Service]
+ExecStart=/usr/lib/bench-suite/bench-disks run
+Restart=on-failure
+RestartSec=3
+SyslogIdentifier=bench-disks
+
+[Install]
+WantedBy=default.target
