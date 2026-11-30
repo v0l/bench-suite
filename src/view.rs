@@ -1470,6 +1470,54 @@ mod tests {
         }
     }
 
+    fn disks_hub(rows: Vec<bench_disks::Row>) -> Hub {
+        let mut shown = hub();
+        shown.search.clear();
+        shown.disks.available = true;
+        shown.disks.open = true;
+        shown.disks.rows = rows;
+        shown
+    }
+
+    fn enabled(h: &Harness<'_, Hub>, label: &str) -> Vec<bool> {
+        use egui_kittest::kittest::{NodeT, Queryable};
+        h.get_all_by_label(label).map(|n| !n.accesskit_node().is_disabled()).collect()
+    }
+
+    #[test]
+    fn an_auto_mounted_disk_can_be_unmounted_and_forgotten_while_the_list_refreshes() {
+        let auto_mounted = bench_disks::Row {
+            known: true,
+            auto: true,
+            path: Some("/media/bench/windows_4cc42aac".into()),
+            mountpoint: Some("/media/bench/windows_4cc42aac".into()),
+            mounted_ro: true,
+            ..disk_rows()[2].clone()
+        };
+        let mut shown = disks_hub(vec![auto_mounted]);
+        shown.disks.busy = true;
+        let h = render(shown, [1280.0, 800.0]);
+        assert_eq!(enabled(&h, "unmount"), [true]);
+        assert_eq!(enabled(&h, "forget"), [true]);
+        assert_eq!(enabled(&h, "open"), [true]);
+    }
+
+    #[test]
+    fn a_dirty_read_only_disk_shows_its_writes_switch_disabled_with_the_reason() {
+        for size in [[1280.0, 800.0], [390.0, 844.0]] {
+            let dirty = bench_disks::Row { writable: true, ..disk_rows()[0].clone() };
+            let mut h = render(disks_hub(vec![dirty]), size);
+            let text = painted(&h);
+            assert!(text.contains("allow writes: needs a clean disk"), "{size:?}: {text}");
+            assert_eq!(enabled(&h, "allow writes: needs a clean disk"), [false], "{size:?}");
+            assert_eq!(enabled(&h, "unmount"), [true], "{size:?}");
+            let image = h.render().unwrap();
+            let dir = std::env::var("BENCH_SHOTS")
+                .unwrap_or_else(|_| std::env::temp_dir().display().to_string());
+            image.save(format!("{dir}/dirty-switch-{}x{}.png", size[0], size[1])).unwrap();
+        }
+    }
+
     fn header_labels_all(h: &Harness<'_, Hub>) -> Vec<(String, Rect, usize)> {
         fn walk(s: &egui::Shape, out: &mut Vec<(String, Rect, usize)>) {
             match s {

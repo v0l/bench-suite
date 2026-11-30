@@ -353,7 +353,13 @@ impl Disks {
                     }
                 }
             }
-            if toggle(ui, "allow writes", row.writable).clicked() && idle {
+            let blocked = row.dirty && row.mounted_ro && row.mountpoint.is_some();
+            if blocked {
+                ui.add(Key::new("allow writes: needs a clean disk").outline(LEGEND).enabled(false))
+                    .on_disabled_hover_text(
+                        "writes stay off until the disk is shut down cleanly in its own system",
+                    );
+            } else if toggle(ui, "allow writes", row.writable).clicked() && idle {
                 acts.push(DiskAct::Writes(uuid.clone(), !row.writable));
             }
             let can_hold_tools = row.mountpoint.is_some() && !row.mounted_ro;
