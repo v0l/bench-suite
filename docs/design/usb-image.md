@@ -353,34 +353,38 @@ The NVIDIA modules are left out of the initrd (`omit_drivers` in `10-bench.conf`
 bench-suite session: graphics entry=<default|safe> nvidia=<loaded|not-loaded> nouveau=<loaded|not-loaded> drm=<driver of each DRM card>
 ```
 
-**QEMU check.** `ENTRY=default|safe usb/qemu-check.sh` writes `timeout menu-force` to the copy of the stick's `loader.conf`, screendumps the menu, picks the entry with the arrow keys and fails if the graphics line names another entry or shows `nvidia=loaded`. Both entries passed every check of sections 9, 10 and 2 (launcher, calcbench, gcad on the example part, settings, persistence over a second boot) on llvmpipe:
+**QEMU check.** `ENTRY=default|safe usb/qemu-check.sh` writes `timeout menu-force` to the copy of the stick's `loader.conf`, screendumps the menu, picks the entry with the arrow keys and fails if the graphics line names another entry or shows `nvidia=loaded`. Both entries passed every check of sections 9, 11 and 12 on llvmpipe, on the image built from the merge with the labwc desktop: launcher, calcbench, back to the launcher and calcbench forward from the taskbar, Alt+Tab, gcad closed from its title bar button, Settings, gcad on the example part, power off from the taskbar's Power menu, and persistence over a second boot:
 
-| Entry | graphics line | First frame |
+| Entry | graphics line, both boots | First frame |
 |---|---|---|
-| default | `entry=default nvidia=not-loaded nouveau=not-loaded drm=virtio-pci` | 5.7 s |
-| safe | `entry=safe nvidia=not-loaded nouveau=not-loaded drm=virtio-pci` | 5.7 s |
+| default | `entry=default nvidia=not-loaded nouveau=not-loaded drm=virtio-pci` | 8.5 s |
+| safe | `entry=safe nvidia=not-loaded nouveau=not-loaded drm=virtio-pci` | 12.0 s |
+
+The first frame times are from two VMs booting at once on the same host while two image builds had just finished, so they are slower than section 12's single runs.
 
 virgl was not run this time. The host side of virgl renders on the host GPU, which on the desktop that built this is an NVIDIA card in use. With the host EGL forced to Mesa software (llvmpipe, no `/dev/dri` in the container) QEMU starts and the guest negotiates `VIRTIO_GPU_F_VIRGL`, but the guest's EGL device query fails and wgpu falls back to llvmpipe, so that run proves nothing about virgl. The virgl path is unchanged by this work (no Mesa package changed and the NVIDIA modules do not bind to virtio), and the `usb-image` CI job can run `GPU=virgl` on a runner where a GPU is free.
 
 ![boot menu](usb-image/nvidia-boot-menu.png)
 ![default entry launcher](usb-image/nvidia-default-01-launcher.png)
-![default entry gcad](usb-image/nvidia-default-06-gcad-model.png)
+![default entry, gcad closed from its title bar](usb-image/nvidia-default-06-gcad-closed.png)
+![default entry gcad](usb-image/nvidia-default-08-gcad-model.png)
 ![safe entry launcher](usb-image/nvidia-safe-01-launcher.png)
-![safe entry gcad](usb-image/nvidia-safe-06-gcad-model.png)
+![safe entry, gcad closed from its title bar](usb-image/nvidia-safe-06-gcad-closed.png)
+![safe entry gcad](usb-image/nvidia-safe-08-gcad-model.png)
 
-**Size** (both built on 30 Nov 2026 from the same `tools.lock` and package list, `NVIDIA=0` for the first):
+**Size** (both built on 30 Nov 2026 from the merged tree with the same `tools.lock`, package list and launcher, `NVIDIA=0` for the first; the first matches section 12):
 
 | | Without NVIDIA | With NVIDIA | Added |
 |---|---|---|---|
-| Root file tree | 2,143,504,151 B | 2,696,739,498 B | 553 MB |
-| Root squashfs (partition 2) | 976,703,488 B | 1,189,683,200 B | 213 MB |
-| UKI | 49,971,200 B | 49,971,712 B | 0 |
-| Raw image | 1,783,078,912 B | 1,996,058,624 B | 213 MB |
-| `zstd -19 --long=27` (the release asset) | 1,013,715,750 B | 1,218,604,136 B | 205 MB |
+| Root file tree | 2,265,010,614 B | 2,818,245,804 B | 553 MB |
+| Root squashfs (partition 2) | 1,016,635,392 B | 1,229,606,912 B | 213 MB |
+| UKI | 49,981,952 B | 49,981,440 B | 0 |
+| Raw image | 1,823,010,816 B | 2,035,982,336 B | 213 MB |
+| `zstd -19 --long=27` (the release asset) | 1,053,460,724 B | 1,258,560,583 B | 205 MB |
 
-The release asset is 1.13 GiB, under the 1.8 GiB limit from #1659 by 0.67 GiB. The raw image is 1.86 GiB once unpacked, which is what lands on the stick; a 4 GB stick is still enough. The biggest parts are `libnvidia-gpucomp` (130 MB), `libcuda` (101 MB), the GSP firmware (99 MB), `libnvidia-ptxjitcompiler` (42 MB), `libnvidia-rtcore` (37 MB) and the modules (35 MB).
+The release asset is 1.17 GiB, under the 1.8 GiB limit from #1659 by 0.63 GiB. The raw image is 1.90 GiB once unpacked, which is what lands on the stick; a 4 GB stick is still enough. The biggest parts are `libnvidia-gpucomp` (130 MB), `libcuda` (101 MB), the GSP firmware (99 MB), `libnvidia-ptxjitcompiler` (42 MB), `libnvidia-rtcore` (37 MB) and the modules (35 MB).
 
-**Hand check on real hardware** (one photo per step; the graphics line is in `journalctl -t bench-session`, open a terminal with Super+Enter):
+**Hand check on real hardware** (one photo per step; the graphics line is in `journalctl -t bench-session`, open a terminal from the desktop menu or with Super+Enter):
 
 1. NVIDIA desktop, Turing (RTX 20 series) or newer, default entry:
    - the graphics line shows `entry=default nvidia=loaded nouveau=not-loaded drm=nvidia`;
