@@ -1,4 +1,4 @@
-# Debian 13 packages in the image, one per line. Firmware for real hardware comes in a later slice.
+# Debian 13 packages in the image, one per line.
 systemd
 systemd-sysv
 udev
@@ -15,6 +15,10 @@ xwayland
 foot
 mesa-vulkan-drivers
 libgl1-mesa-dri
+mesa-libgallium
+firmware-amd-graphics
+firmware-intel-graphics
+firmware-nvidia-graphics
 libegl-mesa0
 libegl1
 libgles2

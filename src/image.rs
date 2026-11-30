@@ -24,6 +24,35 @@ pub fn announce_first_frame() {
     eprintln!("bench-suite: first frame {since_boot}s after kernel start");
 }
 
+pub fn gpu_report(name: &str, backend: &str, kind: &str, driver: &str, driver_info: &str) -> String {
+    let driver = [driver, driver_info]
+        .iter()
+        .filter(|part| !part.trim().is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let driver = if driver.is_empty() { "unknown".to_string() } else { driver };
+    format!("bench-suite: gpu {name} | backend {backend} | type {kind} | driver {driver}")
+}
+
+pub fn announce_gpu(state: Option<&eframe::egui_wgpu::RenderState>) -> String {
+    let line = match state {
+        Some(state) => {
+            let info = state.adapter.get_info();
+            gpu_report(
+                &info.name,
+                &format!("{:?}", info.backend),
+                &format!("{:?}", info.device_type),
+                &info.driver,
+                &info.driver_info,
+            )
+        }
+        None => "bench-suite: gpu none | backend none | type none | driver none".to_string(),
+    };
+    eprintln!("{line}");
+    line
+}
+
 pub fn parse(text: &str) -> Option<PathBuf> {
     text.lines().find_map(|line| {
         let (key, value) = line.split_once('=')?;
@@ -38,6 +67,16 @@ pub fn parse(text: &str) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_gpu_report_names_adapter_and_backend() {
+        let line = gpu_report("llvmpipe (LLVM 19.1.7, 256 bits)", "Vulkan", "Cpu", "llvmpipe", "Mesa 25.0.7");
+        assert_eq!(
+            line,
+            "bench-suite: gpu llvmpipe (LLVM 19.1.7, 256 bits) | backend Vulkan | type Cpu | driver llvmpipe Mesa 25.0.7"
+        );
+        assert!(gpu_report("x", "Gl", "Other", "", " ").ends_with("driver unknown"));
+    }
 
     #[test]
     fn the_seed_folder_is_read_from_the_image_config() {
