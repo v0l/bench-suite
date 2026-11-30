@@ -23,13 +23,19 @@ say() { printf '[%(%H:%M:%S)T] %s\n' -1 "$*"; }
 accel=(-accel kvm -cpu host)
 [ -w /dev/kvm ] || { say "no /dev/kvm, falling back to TCG"; accel=(-accel tcg -cpu max); timeout=$((timeout * 6)); }
 
+case ${GPU:-llvmpipe} in
+    llvmpipe) gpu_device=(-device virtio-vga); gpu_display=(-display none) ;;
+    virgl) gpu_device=(-device virtio-vga-gl); gpu_display=(-display egl-headless -vnc 127.0.0.1:${VNC_DISPLAY:-77}) ;;
+    *) echo "GPU must be llvmpipe or virgl" >&2; exit 2 ;;
+esac
+
 qemu-system-x86_64 \
     "${accel[@]}" -m 4096 -smp 4 -machine q35 \
     -drive if=pflash,format=raw,readonly=on,file="$code" \
     -drive if=pflash,format=raw,file="$out/vars.fd" \
     -drive if=virtio,format=raw,file="$image",snapshot=on \
-    -device virtio-vga -device qemu-xhci -device usb-tablet -device usb-kbd \
-    -nic none -display none \
+    "${gpu_device[@]}" -device qemu-xhci -device usb-tablet -device usb-kbd \
+    -nic none "${gpu_display[@]}" \
     -serial file:"$serial" \
     -qmp tcp:127.0.0.1:$port,server=on,wait=off &
 qemu=$!
@@ -63,6 +69,11 @@ wait_for() {
 }
 
 shot() {
+    if [ "${GPU:-llvmpipe}" = virgl ]; then
+        python3 "$(dirname "$0")/vnc-shot.py" 127.0.0.1 $((5900 + ${VNC_DISPLAY:-77})) "$out/$1.png"
+        say "vnc frame $out/$1.png"
+        return
+    fi
     qmp "{\"execute\":\"screendump\",\"arguments\":{\"filename\":\"$out/$1.ppm\",\"format\":\"png\"}}"
     mv "$out/$1.ppm" "$out/$1.png"
     say "screendump $out/$1.png"
@@ -118,6 +129,14 @@ wait_for "bench-suite: first frame" "$timeout"
 frame=$(grep -o 'first frame [0-9.]*s after kernel start' "$serial" | head -n1)
 say "launcher up: $frame (wall clock $(echo "$(date +%s.%N) - $start" | bc)s from qemu start)"
 echo "$frame" >"$out/boot-time.txt"
+gpu_line=$(grep -o 'bench-suite: gpu .*' "$serial" | head -n1 | tr -d '\r')
+[ -n "$gpu_line" ] || { say "the launcher logged no gpu line"; exit 1; }
+say "$gpu_line"
+echo "$gpu_line" >"$out/gpu.txt"
+if [ -n "${EXPECT_ADAPTER:-}" ] && ! grep -qi "$EXPECT_ADAPTER" "$out/gpu.txt"; then
+    say "adapter does not match $EXPECT_ADAPTER"
+    exit 1
+fi
 sleep 8
 shot 01-launcher
 

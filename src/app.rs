@@ -121,6 +121,7 @@ pub struct Hub {
     pub keep_on_remove: bool,
     pub keep_source: bool,
     pub settings_open: bool,
+    pub gpu: String,
     pub work: WorkChannel,
     pub agent: crate::agent::Page,
     pub reader: crate::docs::Reader,
@@ -128,6 +129,7 @@ pub struct Hub {
 
 impl Hub {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Hub {
+        let gpu = crate::image::announce_gpu(cc.wgpu_render_state.as_ref());
         egui_bench::install(&cc.egui_ctx);
         egui_extras::install_image_loaders(&cc.egui_ctx);
         install::sweep_self();
@@ -173,6 +175,7 @@ impl Hub {
                 .and_then(|s| s.get_string(KEEP_SOURCE_KEY))
                 .is_none_or(|v| v != "0"),
             settings_open: false,
+            gpu,
             work: std::sync::mpsc::channel(),
             reader: crate::docs::Reader::default(),
             agent: crate::agent::new(

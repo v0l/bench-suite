@@ -234,3 +234,41 @@ The check fails when the first frame line does not show within the timeout, or w
 ![calcbench](usb-image/02-calcbench.png)
 ![gcad](usb-image/03-gcad.png)
 ![launcher with tabs](usb-image/04-launcher-with-tabs.png)
+
+## 10. Slice 4, GPU coverage
+
+**What changed.** The image now installs `mesa-libgallium`, `firmware-amd-graphics`, `firmware-intel-graphics` and `firmware-nvidia-graphics` (build.sh adds the `non-free-firmware` component). The rest of the open stack was already there from slice 1. The launcher prints one line to stderr at start, which journald forwards to the serial console, and shows it in Settings under "renderer":
+
+```
+bench-suite: gpu <adapter> | backend <Vulkan|Gl> | type <DiscreteGpu|IntegratedGpu|VirtualGpu|Cpu|Other> | driver <driver and version>
+```
+
+A hand check on a real PC is one photo of Settings, or `journalctl | grep "bench-suite: gpu"` in a terminal (Super+Enter).
+
+**QEMU checks** (`GPU=llvmpipe|virgl usb/qemu-check.sh IMAGE OUTDIR`; it fails when the gpu line is missing, and `EXPECT_ADAPTER=<text>` fails when the adapter does not match). Both paths booted the same image, launched calcbench and gcad from the launcher and screendumped each tab (`docs/design/usb-image/gpu-*`):
+
+| Path | QEMU device | Adapter line | First frame |
+|---|---|---|---|
+| llvmpipe | `virtio-vga`, `-display none` | `llvmpipe (LLVM 19.1.7, 256 bits)`, Vulkan (lavapipe), type Cpu | 9.2 s |
+| virgl | `virtio-vga-gl`, `-display egl-headless` | `virgl (<host GPU>)`, GL 4.2 Core Profile, Mesa 25.0.7 | 5.6 s |
+
+virgl gives wgpu only GL, so wgpu uses its GL backend there; the launcher and gcad render the same. Under `egl-headless` QMP `screendump` has no surface, so the virgl path adds a VNC listener on 127.0.0.1 and `usb/vnc-shot.py` saves the frame. The check opens no model file, so gcad's 3D viewport is shown empty behind its first-run help on both paths.
+
+![llvmpipe launcher](usb-image/gpu-llvmpipe-01-launcher.png)
+![llvmpipe gcad](usb-image/gpu-llvmpipe-03-gcad.png)
+![virgl launcher](usb-image/gpu-virgl-01-launcher.png)
+![virgl gcad](usb-image/gpu-virgl-03-gcad.png)
+
+**Sizes** (same build, with the firmware packages): root file tree 2,143 MB (was 1,954 MB), raw image 1,514 MB (was 1,430 MB), `zstd -19 --long=27` 1,013 MB (was 932 MB).
+
+**Proprietary NVIDIA: decision.** Not in the default image and no overlay in this slice. The licence reading in inference-bench `bare-metal.md` 2.4 is clear for a user's own PC (open modules MIT/GPLv2, GSP firmware and user space redistributable unmodified under 1.1(d) with the licence text), and the 2.8 datacentre clause does not apply to a stick booted on a personal machine. It is deferred because only a real NVIDIA machine can prove the modules load: issue #1662 ships a separate `bench-suite-usb-nvidia-<tag>.img.zst`, so the default download holds no NVIDIA binaries. Size with the overlay is unmeasured; the estimate from `bare-metal.md` is about 150 MB compressed on top of the 1,013 MB, so about 1.16 GB.
+
+**Hand check list** (one photo of Settings per machine showing the renderer line; also open a model in gcad and orbit it):
+
+1. AMD laptop: expect `AMD Radeon ...`, Vulkan, driver radv.
+2. Intel laptop: expect `Intel(R) ... Graphics`, Vulkan, driver anv (hasvk or crocus GL on older chips is fine).
+3. NVIDIA desktop on nouveau: Turing or newer expects `NVK ...`, Vulkan. Older cards fall back to nouveau GL or llvmpipe; note which, and whether the screen came up at native resolution.
+4. A PC with no usable GPU driver: expect llvmpipe, a slow launcher but a launcher.
+5. NVIDIA image: not shipped yet (#1662).
+
+A black screen on any of these is the failure to report; add the model and `lspci -nn` output.
