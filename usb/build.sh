@@ -138,7 +138,8 @@ chmod 0755 "$root/usr/lib/bench-suite/launch" "$root/usr/lib/bench-suite/session
 install -m 0755 "$disks" "$root/usr/lib/bench-suite/bench-disks"
 ln -sf /usr/lib/bench-suite/bench-disks "$root/usr/local/bin/bench-disks"
 chmod 0644 "$root/etc/polkit-1/rules.d/50-bench-disks.rules"
-chroot "$root" chown root:polkitd /etc/polkit-1/rules.d 2>/dev/null || true
+chroot "$root" chown polkitd:root /etc/polkit-1/rules.d
+chmod 0700 "$root/etc/polkit-1/rules.d"
 install -D -m 0644 "$here/../assets/icons/bench-suite.svg" \
     "$root/usr/share/icons/hicolor/scalable/apps/bench-suite.svg"
 chroot "$root" gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true

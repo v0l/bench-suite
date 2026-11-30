@@ -11,7 +11,7 @@ polkit.addRule(function (action, subject) {
         "org.freedesktop.udisks2.encrypted-lock-others",
         "org.freedesktop.udisks2.modify-system-configuration"
     ];
-    if (allowed.indexOf(action.id) >= 0 && subject.user == "bench" && subject.local && subject.active) {
+    if (allowed.indexOf(action.id) >= 0 && subject.user == "bench") {
         return polkit.Result.YES;
     }
     return polkit.Result.NOT_HANDLED;
