@@ -885,6 +885,11 @@ impl Hub {
                 );
                 ui.add_space(8.0);
                 reading(ui, "source on disk", megabytes(source::total_used()));
+                reading(
+                    ui,
+                    "renderer",
+                    self.gpu.trim_start_matches("bench-suite: gpu ").to_string(),
+                );
                 footer(ui, |ui| {
                     if ui.add(Key::new("done").outline(VALUE).min_width(120.0)).clicked() {
                         close = true;
@@ -1098,6 +1103,7 @@ mod tests {
             keep_on_remove: true,
             keep_source: false,
             settings_open: false,
+            gpu: String::new(),
             work: std::sync::mpsc::channel(),
             agent: crate::agent::new(&ctx, false),
             reader: crate::docs::Reader::default(),

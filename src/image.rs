@@ -24,6 +24,41 @@ pub fn announce_first_frame() {
     eprintln!("bench-suite: first frame {since_boot}s after kernel start");
 }
 
+pub fn gpu_report(
+    name: &str,
+    backend: &str,
+    kind: &str,
+    driver: &str,
+    driver_info: &str,
+) -> String {
+    let driver = [driver, driver_info]
+        .iter()
+        .filter(|part| !part.trim().is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let driver = if driver.is_empty() { "unknown".to_string() } else { driver };
+    format!("bench-suite: gpu {name} | backend {backend} | type {kind} | driver {driver}")
+}
+
+pub fn announce_gpu(state: Option<&eframe::egui_wgpu::RenderState>) -> String {
+    let line = match state {
+        Some(state) => {
+            let info = state.adapter.get_info();
+            gpu_report(
+                &info.name,
+                &format!("{:?}", info.backend),
+                &format!("{:?}", info.device_type),
+                &info.driver,
+                &info.driver_info,
+            )
+        }
+        None => "bench-suite: gpu none | backend none | type none | driver none".to_string(),
+    };
+    eprintln!("{line}");
+    line
+}
+
 pub fn parse(text: &str) -> Option<PathBuf> {
     text.lines().find_map(|line| {
         let (key, value) = line.split_once('=')?;
@@ -40,19 +75,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_gpu_report_names_adapter_and_backend() {
+        let line = gpu_report(
+            "llvmpipe (LLVM 19.1.7, 256 bits)",
+            "Vulkan",
+            "Cpu",
+            "llvmpipe",
+            "Mesa 25.0.7",
+        );
+        assert_eq!(
+            line,
+            "bench-suite: gpu llvmpipe (LLVM 19.1.7, 256 bits) | backend Vulkan | type Cpu | driver llvmpipe Mesa 25.0.7"
+        );
+        assert!(gpu_report("x", "Gl", "Other", "", " ").ends_with("driver unknown"));
+    }
+
+    #[test]
     fn the_usb_scripts_are_committed_executable() {
         let run = std::process::Command::new("git")
             .args(["ls-files", "-s", "--", "usb"])
             .output()
             .expect("run git");
         assert!(run.status.success(), "git ls-files usb: {:?}", run.status);
-        let image_run =
-            ["usb/rootfs/usr/lib/bench-suite/launch", "usb/rootfs/usr/lib/bench-suite/session"];
+        let run_directly = [
+            "usb/rootfs/usr/lib/bench-suite/launch",
+            "usb/rootfs/usr/lib/bench-suite/session",
+            "usb/vnc-shot.py",
+        ];
         let mut not_executable = vec![];
         for line in String::from_utf8_lossy(&run.stdout).lines() {
             let (mode, rest) = line.split_once(' ').unwrap();
             let path = rest.split_once('\t').map(|(_, p)| p).unwrap_or_default();
-            let script = path.ends_with(".sh") || image_run.contains(&path);
+            let script = path.ends_with(".sh") || run_directly.contains(&path);
             if script && mode != "100755" {
                 not_executable.push(format!("{path} is {mode} in git"));
             }

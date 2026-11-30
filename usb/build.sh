@@ -38,7 +38,7 @@ esp=$work/esp
 
 packages=$(grep -v '^#' "$here/packages" | grep -v '^$' | paste -sd, -)
 say "mmdebstrap trixie"
-mmdebstrap --variant=minbase --mode=root --components=main \
+mmdebstrap --variant=minbase --mode=root --components=main,non-free-firmware \
     --include="$packages" \
     --setup-hook='mkdir -p "$1/etc/dracut.conf.d"' \
     --setup-hook="cp $here/rootfs/etc/dracut.conf.d/10-bench.conf \"\$1/etc/dracut.conf.d/\"" \
@@ -117,7 +117,7 @@ cp "$seed/VERSIONS" "$out/VERSIONS"
 
 say "configure"
 cp -r --no-preserve=ownership "$here/rootfs/." "$root/"
-chown -R root:root "$root/etc" "$root/usr/lib/bench-suite"
+chown -R root:root "$root/etc" "$root/usr/lib/bench-suite" "$root/usr/share/bench-suite"
 chmod 0755 "$root/usr/lib/bench-suite/launch" "$root/usr/lib/bench-suite/session"
 chroot "$root" useradd --create-home --shell /bin/bash --comment "bench suite" bench
 chroot "$root" passwd --lock bench
