@@ -213,7 +213,7 @@ docker run --rm --privileged --device /dev/kvm -v "$PWD":/src -w /src debian:tri
 
 The root squashfs is 851 MB against the 1.28 GB estimate in section 4 because there is no firmware, Bluetooth, NetworkManager, PipeWire, portal or `git` yet; those come with slices 3 and 4. Most of the ESP is empty and slice 2 can shrink it.
 
-**Boot time:** the launcher writes `bench-suite: first frame <uptime>s after kernel start` to the journal on its first frame in image mode, and journald forwards it to the serial console. Over six boots it was 6.2 to 8.2 s (systemd says kernel 1.5 to 1.9 s, initrd 1.4 to 1.5 s, user space 1.2 to 1.8 s; the rest is greetd, sway and the launcher on llvmpipe). From QEMU start, including OVMF and systemd-boot, it was 9 to 12 s.
+**Boot time:** the launcher writes `bench-suite: first frame <uptime>s after kernel start` to the journal on its first frame in image mode, and journald forwards it to the serial console. Over seven boots it was 5.0 to 8.2 s (systemd says kernel 1.5 to 1.9 s, initrd 1.4 to 1.5 s, user space 1.2 to 1.8 s; the rest is greetd, sway and the launcher on llvmpipe). From QEMU start, including OVMF and systemd-boot, it was 9 to 12 s.
 
 **What the screendumps show** (`docs/design/usb-image/`):
 
