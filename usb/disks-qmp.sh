@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Drives a VM from usb/disks-vm.sh over QMP: screendumps, clicks in 1280x800 coordinates, keys and typing.
-#   usb/disks-qmp.sh shot FILE | click X Y | key K... | type TEXT | wait PATTERN SECONDS | quit | powerdown
 set -euo pipefail
 port=${QMP_PORT:-4466}
 serial=${SERIAL:-}

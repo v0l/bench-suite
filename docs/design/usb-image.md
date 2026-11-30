@@ -399,3 +399,101 @@ The release asset is 1.17 GiB, under the 1.8 GiB limit from #1659 by 0.63 GiB. T
 4. AMD laptop, default entry: graphics line `nvidia=not-loaded drm=amdgpu`, renderer radv.
 5. Intel laptop, default entry: graphics line `nvidia=not-loaded drm=i915` (or `xe`), renderer anv.
 6. An Optimus laptop (Intel or AMD iGPU with an NVIDIA dGPU), default entry: the launcher on the iGPU, `nvidia-smi` lists the dGPU.
+
+## 14. The PC's own disks (#1676)
+
+The stick lists the PC's other disks (internal and external) in the launcher's **Disks** page and remembers each one it mounted by filesystem UUID, with the folder it mounted at. On the next boot, on this PC or another, every remembered disk that is present mounts at the same folder with no click.
+
+**Parts.**
+
+| Part | Where | Job |
+|---|---|---|
+| `bench-disks` | `crates/bench-disks`, installed at `/usr/lib/bench-suite/bench-disks` | the engine, a udisks2 backend over zbus and a small CLI; `bench-disks run` is the user service |
+| `bench-disks.service` | `/usr/lib/systemd/user/`, enabled globally | started by the `bench` session; mounts the known disks at start and on every udisks2 `InterfacesAdded` or `InterfacesRemoved` signal, no polling |
+| polkit rule | `/etc/polkit-1/rules.d/50-bench-disks.rules` | lets `bench` mount, unmount, unlock and edit udisks fstab entries with no password |
+| udev rule | `/usr/lib/udev/rules.d/70-bench-disks.rules` | runs `bench-disks probe` as root on ext3, ext4, exfat and ntfs devices and sets `BENCH_DISKS_DIRTY` |
+| Disks page | `src/disks.rs` | one card per disk; calls the CLI in a thread, never blocks a frame; also opened by **Disks** on the taskbar (`/usr/lib/bench-suite/open-disks`) |
+
+Packages added: `udisks2`, `exfatprogs`, `btrfs-progs`, `xfsprogs`, `f2fs-tools`, `cryptsetup-bin`. `ntfs-3g` is not needed: Debian 13's kernel has the `ntfs3` driver, and `bench-disks` falls back to `ntfs-3g` only when the module is missing and the tool is installed.
+
+**The registry.** `/var/lib/bench/disks.toml` on `BENCH_DATA` (a link to `/var/lib/bench/disks/disks.toml`, so the `bench` user can replace it atomically). It is written with a temp file, `fsync` and `rename` under a lock, so it is never half written, and it is part of "Export my data" with the rest of `/var/lib/bench`. Tools may read it; only `bench-disks` writes it.
+
+```toml
+tools_dir = "/media/bench/card_7f3fecaf/bench-tools"
+
+[[disks]]
+uuid = "1a2b3c4d-5e6f-4a8b-9c0d-112233445566"
+label = "PHOTOS"
+fstype = "ext4"
+path = "/media/bench/photos_1a2b3c4d"
+writable = false
+auto = true
+last_seen = "2026-11-30"
+```
+
+| Key | Meaning |
+|---|---|
+| `uuid` | the filesystem UUID (`ID_FS_UUID`), the only key a disk is matched by; never `/dev/sdX` |
+| `label`, `fstype`, `last_seen` | refreshed each time the disk is seen |
+| `path` | where it mounts, `/media/bench/<label>_<uuid start>` by default; the user can change it to any folder under `/media`, `/mnt` or `/home/bench` |
+| `writable` | false until the user turns on **Allow writes** |
+| `auto` | true once the user mounted it; mount it whenever it is present |
+| `tools_dir` | set by **Use this disk for tool data**; the launcher passes it to every tool it starts as `BENCH_TOOLS_DIR` (inference-bench model folders are the first user) |
+
+A disk that is not present keeps its entry and shows as "not in this machine"; its empty mount folder is removed. When a recorded path is in use by another disk or folder, the disk mounts at `<path>-2` (then `-3`) and that is recorded, so nothing is ever mounted over something else. **Forget** unmounts the disk and removes its entry (and `tools_dir` if it pointed there).
+
+**How a mount happens.** `bench-disks` adds an fstab configuration item to the udisks2 block object (`UUID=<uuid> <path> <type> ro|rw,nosuid,nodev,noauto,nofail`), then calls `Filesystem.Mount`, which mounts at that path and creates the folder; the item is removed on unmount. The options are only ever in udisks' fstab entry, nothing else in `/etc` changes, and `/etc` is a tmpfs anyway.
+
+**Read-only by default, and why.** A disk from another PC usually belongs to another operating system. Writing to it from a stick risks that system's data: Windows with Fast Startup leaves NTFS hibernated, and a Linux disk may be part of a system with its own idea of what is on it. So a disk mounts read-only until the user says otherwise, per disk, and that choice is remembered. A disk whose journal is dirty (ext3 and ext4 `needs_recovery`, exfat `VolumeDirty`, ntfs `$Volume` dirty flag) mounts read-only even with writes allowed, with `noload` on ext4 (and `norecovery` on xfs, `rescue=nologreplay` on btrfs) so mounting does not replay the journal either, and the page says "mounted read-only because the disk was not shut down cleanly". Nothing in this feature formats, repartitions or checks a disk.
+
+A freshly made ext4 or xfs disk has a top folder owned by root. With writes allowed the user can write wherever the disk's own permissions let them, and the page says when the top folder belongs to another user; `bench-disks` does not change ownership on another system's disk.
+
+**Never touched.** The stick's own partitions (any partition on the disk that holds `BENCH_DATA`, and anything labelled `BENCH_EFI`, `BENCH_ROOT_A` or `BENCH_DATA`), EFI system partitions of other systems, swap and devices with no filesystem are not listed. LVM, RAID and filesystems outside the list are listed as "not supported yet" with no Mount button.
+
+**Filesystems.** ext2, ext3, ext4, xfs, btrfs, f2fs, vfat, exfat, ntfs. LUKS volumes show a passphrase field; the passphrase goes to udisks over stdin of the CLI and D-Bus, is unlocked read-only and is never written anywhere. The cleartext filesystem then shows as its own disk.
+
+**QEMU checks**, run on 30 Nov 2026 with `usb/disks-vm.sh` and `usb/disks-qmp.sh` on the image built from this branch (KVM, `virtio-vga`, every disk an image file made by the script: ext4 `PHOTOS` with `hello.txt`, exfat `CARD`, ntfs `WINDOWS` made with `mkntfs` and `ntfscp`, ext4 `SPARE`, ext4 `DIRTY`). The VM is driven only through QMP clicks and keys; `usb/disks-guest.sh`, copied to the data partition, logs what it sees to the serial console as `bench-check:` lines.
+
+| Step | Result |
+|---|---|
+| Boot with ext4, exfat, ntfs; **Disks** on the taskbar | the page opens and lists all three, none mounted |
+| Mount each with its button | udisks mounts them at `/media/bench/photos_1a2b3c4d`, `card_ef1ffa3d`, `windows_4cc42aac`; `hello.txt` reads on ext4 and ntfs; `touch` is refused on all three (`mode=ro`) |
+| **Allow writes** on CARD | remounted `rw`, a write from the terminal succeeds |
+| Power off, boot with the drives in reverse order (ntfs is now `vdb`, ext4 `vdd`) | all three mount at their recorded paths 4.7 s after kernel start with no click, CARD writable and the others read-only |
+| A copy of the stick with fresh firmware variables, booted with SPARE and PHOTOS ("another machine") | PHOTOS mounts at its path; SPARE is listed and left unmounted; CARD and WINDOWS show as "not in this machine" |
+| DIRTY mounted with writes allowed, a writer running, QEMU killed | `needs_recovery` set on the image; next boot it mounts read-only with `noload` and the page shows the message; a write is refused |
+| **Use this disk for tool data** on CARD, then gcad from the launcher | registry `tools_dir` set, gcad's environment has `BENCH_TOOLS_DIR=/media/bench/card_7f3fecaf/bench-tools` |
+| **Open** | foot in the disk's folder (the image ships no file manager) |
+| **Forget** on DIRTY | unmounted, entry gone, the card goes back to "not mounted" |
+| 390x844 VM (`XRES=390 YRES=844`) | header buttons on their own row, cards and buttons wrap, nothing cut off |
+
+The egui test `the_disks_page_fits_phone_and_desktop` lays the page out at 1280x800, 390x844 and 412x900, and the engine tests in `crates/bench-disks` cover the rules above with a fake udisks backend.
+
+![disks from the taskbar](usb-image/disks-a01-disks-taskbar.png)
+![CARD with writes allowed](usb-image/disks-a06-card-writable.png)
+![after a reboot with the drives swapped](usb-image/disks-b01-reboot-swapped.png)
+![another machine](usb-image/disks-c01-other-machine.png)
+![a dirty ext4 disk](usb-image/disks-d02-dirty-readonly.png)
+![phone width](usb-image/disks-n02-phone-card.png)
+![tool data on a disk, phone width](usb-image/disks-n03-phone-tools-dir.png)
+
+**Size** (same `tools.lock`, NVIDIA on, compared with section 13):
+
+| | Section 13 | With disks | Added |
+|---|---|---|---|
+| Debian packages | 363 | 427 | 64 |
+| Root squashfs (partition 2) | 1,229,606,912 B | 1,271,869,440 B | 42 MB |
+| Raw image | 2,035,982,336 B | 2,078,244,864 B | 42 MB |
+| `zstd -19 --long=27` (the release asset) | 1,258,560,583 B | 1,301,609,838 B | 43 MB |
+
+The release asset is 1.21 GiB, 0.59 GiB under the 1.8 GiB limit. Most of the 64 packages are pulled in by `xfsprogs` (Python 3 for `xfs_scrub_all`, libicu) and by udisks2's libblockdev crypto plugin (libnss3, gpgme).
+
+**Hand checks on real hardware.** One photo of the Disks page per step.
+
+1. A Windows PC with Fast Startup on: the NTFS partition lists with its label, mounts read-only and files open. Turn on **Allow writes** and note what happens on the hibernated volume (a refusal from udisks is the safe outcome; a writable mount is a bug to file).
+2. The same PC: its EFI partition does not show. Its recovery partition is NTFS and does show; confirm it mounts read-only.
+3. A Linux PC: its ext4 or btrfs root mounts read-only; nothing under it changes (`ls -la` before and after on the PC itself).
+4. A USB stick formatted exfat in a camera: mounts, **Allow writes**, copy a file, **Unmount**, pull it, plug it back: it remounts at the same folder by itself.
+5. Move the bench stick to a second PC with the same USB disk plugged in: the disk mounts at the same folder with no click.
+6. A LUKS disk: passphrase, unlock, the inner filesystem lists and mounts read-only; reboot and confirm the passphrase is asked again.
+7. An LVM or RAID member: listed as "not supported yet", no Mount button.

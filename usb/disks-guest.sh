@@ -17,6 +17,11 @@ case $1 in
         m=$(ls -d /media/bench/"$2"* | head -n1)
         echo "written-$3" >"$m/from-bench.txt" && sync && say "$m wrote=$(cat "$m/from-bench.txt")" || say "$m wrote=failed"
         ;;
+    env)
+        pid=$(pgrep -n "$2")
+        say "$2 env $(tr '\0' '\n' <"/proc/$pid/environ" | grep BENCH_TOOLS_DIR || echo BENCH_TOOLS_DIR=unset)"
+        say "registry tools_dir $(grep tools_dir /var/lib/bench/disks.toml || echo none)"
+        ;;
     hold)
         m=$(ls -d /media/bench/"$2"* | head -n1)
         say "holding $m"

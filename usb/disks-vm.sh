@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Builds the test disks and the stick for the Disks checks, then boots one VM.
-#   usb/disks-vm.sh IMAGE OUTDIR setup        make stick.img and the disk images
-#   usb/disks-vm.sh IMAGE OUTDIR boot A|B|C   boot with a disk set: A ext4,exfat,ntfs  B the same reversed  C another machine
 set -euo pipefail
 image=$(realpath "$1")
 out=$(realpath "$2")
@@ -18,6 +15,7 @@ put_guest_script() {
     local stick=$1 start size
     read -r start size < <(data_partition "$stick")
     dd if="$stick" of="$out/data.img" bs=512 skip="$start" count="$size" status=none
+    sbin debugfs -w -R "rm home/disks-guest.sh" "$out/data.img" >/dev/null 2>&1 || true
     sbin debugfs -w -R "write $here/disks-guest.sh home/disks-guest.sh" "$out/data.img" >/dev/null
     dd if="$out/data.img" of="$stick" bs=512 seek="$start" conv=notrunc status=none
     rm -f "$out/data.img"
@@ -72,13 +70,14 @@ boot() {
         -drive if=pflash,format=raw,file="$vars" \
         -drive if=virtio,format=raw,file="$stick" \
         "${drives[@]}" \
-        -device virtio-vga -device qemu-xhci -device usb-tablet -device usb-kbd \
+        -device virtio-vga,xres=${XRES:-1280},yres=${YRES:-800} -device qemu-xhci -device usb-tablet -device usb-kbd \
         -nic none -display none -serial file:"$out/serial.log" \
         -qmp tcp:127.0.0.1:$port,server=on,wait=off
 }
 
 case ${3:-} in
     setup) setup ;;
+    script) put_guest_script "${STICK:-$out/stick.img}" ;;
     boot) boot "${4:-A}" ;;
-    *) echo "usage: $0 IMAGE OUTDIR setup|boot SET" >&2; exit 2 ;;
+    *) echo "usage: $0 IMAGE OUTDIR setup|script|boot A|B|C|D" >&2; exit 2 ;;
 esac
