@@ -252,12 +252,14 @@ A hand check on a real PC is one photo of Settings, or `journalctl | grep "bench
 | llvmpipe | `virtio-vga`, `-display none` | `llvmpipe (LLVM 19.1.7, 256 bits)`, Vulkan (lavapipe), type Cpu | 9.2 s |
 | virgl | `virtio-vga-gl`, `-display egl-headless` | `virgl (<host GPU>)`, GL 4.2 Core Profile, Mesa 25.0.7 | 5.6 s |
 
-virgl gives wgpu only GL, so wgpu uses its GL backend there; the launcher and gcad render the same. Under `egl-headless` QMP `screendump` has no surface, so the virgl path adds a VNC listener on 127.0.0.1 and `usb/vnc-shot.py` saves the frame. The check opens no model file, so gcad's 3D viewport is shown empty behind its first-run help on both paths.
+virgl gives wgpu only GL, so wgpu uses its GL backend there; the launcher and gcad render the same. Under `egl-headless` QMP `screendump` has no surface, so the virgl path adds a VNC listener on 127.0.0.1 and `usb/vnc-shot.py` saves the frame. The check also opens Settings (renderer line) and starts gcad on `/usr/share/bench-suite/examples/lid.gcad`, a small part baked into the image, from a foot terminal; the 3D view renders it on both paths (47k triangles, 1.0k edges; draw 0.3 ms on virgl, about 14 ms on llvmpipe). The check needs python3 with Pillow for the virgl frames, added to the CI apt list.
 
 ![llvmpipe launcher](usb-image/gpu-llvmpipe-01-launcher.png)
-![llvmpipe gcad](usb-image/gpu-llvmpipe-03-gcad.png)
+![llvmpipe settings](usb-image/gpu-llvmpipe-05-settings-renderer.png)
+![llvmpipe gcad model](usb-image/gpu-llvmpipe-06-gcad-model.png)
 ![virgl launcher](usb-image/gpu-virgl-01-launcher.png)
-![virgl gcad](usb-image/gpu-virgl-03-gcad.png)
+![virgl settings](usb-image/gpu-virgl-05-settings-renderer.png)
+![virgl gcad model](usb-image/gpu-virgl-06-gcad-model.png)
 
 **Sizes** (same build, with the firmware packages): root file tree 2,143 MB (was 1,954 MB), raw image 1,514 MB (was 1,430 MB), `zstd -19 --long=27` 1,013 MB (was 932 MB).
 

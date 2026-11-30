@@ -101,6 +101,7 @@ type_text() {
             ' ') keys spc ;;
             '-') keys minus ;;
             '.') keys dot ;;
+            '/') keys slash ;;
             *) keys "$c" ;;
         esac
     done
@@ -122,6 +123,19 @@ launch_tools() {
     keys meta_l 1
     sleep 3
     shot 04-launcher-with-tabs
+    say "settings"
+    at 1047 54
+    sleep 2
+    shot 05-settings-renderer
+    keys esc
+    sleep 1
+    say "gcad on an example part"
+    keys meta_l ret
+    sleep 4
+    type_text "gcad /usr/share/bench-suite/examples/lid.gcad"
+    keys ret
+    sleep 20
+    shot 06-gcad-model
 }
 
 say "booting $image"

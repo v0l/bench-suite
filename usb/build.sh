@@ -117,7 +117,7 @@ cp "$seed/VERSIONS" "$out/VERSIONS"
 
 say "configure"
 cp -r --no-preserve=ownership "$here/rootfs/." "$root/"
-chown -R root:root "$root/etc" "$root/usr/lib/bench-suite"
+chown -R root:root "$root/etc" "$root/usr/lib/bench-suite" "$root/usr/share/bench-suite"
 chmod 0755 "$root/usr/lib/bench-suite/launch" "$root/usr/lib/bench-suite/session"
 chroot "$root" useradd --create-home --shell /bin/bash --comment "bench suite" bench
 chroot "$root" passwd --lock bench
