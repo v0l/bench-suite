@@ -3,6 +3,7 @@ for _ in $(seq 1 100); do
     [ -e /dev/dri/renderD128 ] && break
     sleep 0.1
 done
+/usr/lib/bench-suite/graphics | systemd-cat --identifier=bench-session
 echo "bench-suite session: starting sway" | systemd-cat --identifier=bench-session
-systemd-cat --identifier=sway sway --config /etc/bench-suite/sway.conf
+systemd-cat --identifier=sway sway --unsupported-gpu --config /etc/bench-suite/sway.conf
 echo "bench-suite session: sway exited with $?" | systemd-cat --identifier=bench-session

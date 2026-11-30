@@ -1,0 +1,8 @@
+#!/bin/sh
+entry=$(tr ' ' '\n' </proc/cmdline | sed -n 's/^bench\.graphics=//p')
+nvidia=not-loaded
+[ -d /sys/module/nvidia ] && nvidia=loaded
+nouveau=not-loaded
+[ -d /sys/module/nouveau ] && nouveau=loaded
+drivers=$(for d in /sys/class/drm/card[0-9]*/device/driver; do [ -e "$d" ] && basename "$(readlink -f "$d")"; done | sort -u | paste -sd, -)
+echo "bench-suite session: graphics entry=${entry:-none} nvidia=$nvidia nouveau=$nouveau drm=${drivers:-none}"

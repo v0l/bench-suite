@@ -56,7 +56,7 @@ The apps are egui on wgpu (Vulkan first, GL as the fallback; calcbench and ngrin
 
 **Fonts, keymaps, input:** `fonts-dejavu-core` (egui ships its own fonts, this covers terminals and portals), `fonts-noto-core` only if slice 4 finds a tool that needs more scripts (42 MB installed), `xkb-data` with the layout picked in the launcher's settings and written to sway's `input * xkb_layout`, `libinput` for touchpads and touch screens.
 
-**NVIDIA laptops and desktops:** nouveau with NVK is the default and needs nothing extra: Turing and later boot their GSP firmware from `firmware-nvidia-graphics`, and wgpu gets Vulkan from NVK. Optimus laptops render on the Intel or AMD iGPU and that is fine for these apps. The proprietary stack is optional, as an overlay or a second image (slice 4), and only matters for CUDA in ngrind and inference-bench. Its licence terms are the ones in inference-bench `docs/design/bare-metal.md` section 2.4: the open kernel modules are MIT/GPLv2 and may be built in CI and shipped; the GSP firmware and driver user space may be redistributed unmodified for a kernel under an OSI licence, with the NVIDIA Driver License text travelling with the image (section 1.1(d)); the GeForce in a datacentre clause (2.8) does not apply to a user's own PC. Nothing NVIDIA ships is in the default image.
+**NVIDIA laptops and desktops:** the default image carries NVIDIA's own stack as well (section 11, #1662): the open kernel modules, GSP firmware, CUDA, Vulkan, EGL and GLX user space and `nvidia-smi`. The default boot entry uses it; a "Safe graphics" entry boots nouveau with NVK instead, for cards the driver does not support (Maxwell, Pascal and Volta, which the open modules do not drive) and for anything the NVIDIA driver breaks. Optimus laptops render on the Intel or AMD iGPU and that is fine for these apps. Licence terms are the ones in inference-bench `docs/design/bare-metal.md` section 2.4: the open kernel modules are MIT/GPLv2; the GSP firmware and driver user space may be redistributed unmodified for a kernel under an OSI licence, with the NVIDIA Driver License text travelling with the image (section 1.1(d)); the GeForce in a datacentre clause (2.8) does not apply to a user's own PC.
 
 ## 3. Hardware the tools need
 
@@ -279,14 +279,87 @@ virgl gives wgpu only GL, so wgpu uses its GL backend there; the launcher and gc
 
 **Sizes** (same build, with the firmware packages): root file tree 2,143 MB (was 1,954 MB), raw image 1,514 MB (was 1,430 MB), `zstd -19 --long=27` 1,013 MB (was 932 MB).
 
-**Proprietary NVIDIA: decision.** Not in the default image and no overlay in this slice. The licence reading in inference-bench `bare-metal.md` 2.4 is clear for a user's own PC (open modules MIT/GPLv2, GSP firmware and user space redistributable unmodified under 1.1(d) with the licence text), and the 2.8 datacentre clause does not apply to a stick booted on a personal machine. It is deferred because only a real NVIDIA machine can prove the modules load: issue #1662 ships a separate `bench-suite-usb-nvidia-<tag>.img.zst`, so the default download holds no NVIDIA binaries. Size with the overlay is unmeasured; the estimate from `bare-metal.md` is about 150 MB compressed on top of the 1,013 MB, so about 1.16 GB.
+**Proprietary NVIDIA: decision.** Superseded by section 11: the stack is in the default image, with a "Safe graphics" boot entry, not a separate download.
 
 **Hand check list** (one photo of Settings per machine showing the renderer line; also open a model in gcad and orbit it):
 
 1. AMD laptop: expect `AMD Radeon ...`, Vulkan, driver radv.
 2. Intel laptop: expect `Intel(R) ... Graphics`, Vulkan, driver anv (hasvk or crocus GL on older chips is fine).
-3. NVIDIA desktop on nouveau: Turing or newer expects `NVK ...`, Vulkan. Older cards fall back to nouveau GL or llvmpipe; note which, and whether the screen came up at native resolution.
+3. NVIDIA desktop: see section 11 for both boot entries.
 4. A PC with no usable GPU driver: expect llvmpipe, a slow launcher but a launcher.
-5. NVIDIA image: not shipped yet (#1662).
 
 A black screen on any of these is the failure to report; add the model and `lspci -nn` output.
+
+## 11. NVIDIA driver stack (#1662)
+
+**What is in the image.** `usb/nvidia.sh` runs as an mmdebstrap customize hook (`build.sh` skips it with `NVIDIA=0`). Everything comes from NVIDIA's own Debian 13 repository (`developer.download.nvidia.com/compute/cuda/repos/debian13`, keyring `cuda-keyring_1.1-1_all.deb` checked by sha256) at one pinned version, **620.70.10**. Debian's own non-free packages were the first choice, but trixie (and trixie-backports) has 550.163.01, which does not support Blackwell cards (RTX 50 series), so NVIDIA's repo is used instead; the open modules come as `nvidia-kernel-open-dkms` source either way.
+
+| Part | Package | Notes |
+|---|---|---|
+| Open kernel modules: `nvidia`, `nvidia-modeset`, `nvidia-drm`, `nvidia-uvm`, `nvidia-peermem` | built from `nvidia-kernel-open-dkms` | `make modules` in the chroot against `linux-headers-<image kernel>`, debug symbols stripped, installed to `updates/nvidia`; headers, gcc, g++ and make are purged afterwards |
+| GSP firmware | `firmware-nvidia-gsp` | 99 MB |
+| CUDA | `libcuda1`, `libnvidia-ptxjitcompiler1`, `libnvidia-gpucomp` | `libcuda.so.1` for ngrind's CUDA backend (it loads prebuilt fatbins, so it needs nothing more) and inference-bench (which still fetches NVRTC into its cache on first use, so it needs a network the first time) |
+| Vulkan ICD | `nvidia-vulkan-icd`, `libnvidia-rtcore`, `libnvidia-glvkspirv` | `/usr/share/vulkan/icd.d/nvidia_icd.json` |
+| EGL, GLX, GLES and GBM | `nvidia-egl-icd`, `libegl-nvidia0`, `libglx-nvidia0`, `libgles-nvidia2`, `libnvidia-allocator1`, `libnvidia-egl-gbm1`, `libnvidia-egl-wayland21` | glvnd vendor files beside Mesa's, so the same apps pick whichever driver owns the card |
+| `nvidia-smi` | from `nvidia-driver-cuda`, binary only, with `libnvidia-ml1` | the rest of that package (MPS, OpenCL, NVENC, persistenced) is left out |
+| udev and modprobe | `nvidia-kernel-support`, `nvidia-modprobe` | NVIDIA's `/etc/modprobe.d/nvidia.conf` blacklists nouveau for every boot, so the image replaces it with its own (`usb/rootfs/etc/modprobe.d/nvidia.conf`: `nvidia-drm modeset=1 fbdev=1`) and leaves the blacklist to the boot entry |
+
+**Licence.** The NVIDIA Driver License from the package copyright file is in the image at `/usr/share/bench-suite/nvidia/LICENSE`, and `build.sh` writes it beside the image as `NVIDIA-LICENSE.txt`, which the CI job uploads with the image (the release job in #1659 should publish it as `bench-suite-usb-<tag>.NVIDIA-LICENSE.txt`). The module source the `.ko` files were built from is kept at `/usr/share/bench-suite/nvidia/open-gpu-kernel-modules-620.70.10.tar.xz` (13 MB), with `VERSION` naming the upstream tag, per section 2.4 of inference-bench `bare-metal.md`.
+
+**Checks in the build** (`nvidia.sh` fails the build on any of them): the `vermagic` of all four main modules equals the image kernel's (`6.12.117+deb13-amd64 SMP preempt mod_unload modversions`); `modinfo -n nvidia` resolves to the module built here; `ldconfig -p` lists `libcuda.so.1`; the Vulkan ICD, the EGL vendor file, the GBM platform file, `libGLX_nvidia.so.0`, `nvidia-smi` (with no missing libraries under `ldd`) and the GSP firmware for 620.70.10 are present.
+
+**Boot entries.** The UKI is a multi-profile UKI (`ukify --profile` and `--join-profile`, systemd 257); systemd-boot lists each profile as an entry and the loader waits 3 seconds.
+
+| Entry | Command line adds | NVIDIA card | Other card |
+|---|---|---|---|
+| Bench Suite (default) | `bench.graphics=default module_blacklist=nouveau,nova_core` | `nvidia` binds through its PCI alias, `nvidia-drm` follows (softdep) with KMS on; CUDA, NVIDIA Vulkan and EGL | the module does not bind and is never loaded |
+| Bench Suite (Safe graphics) | `bench.graphics=safe module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm,nvidia_peermem` | nouveau with NVK (Turing and newer), nouveau GL or llvmpipe on older cards | same as default |
+
+The NVIDIA modules are left out of the initrd (`omit_drivers` in `10-bench.conf`), so they load from the root after udev starts, where the blacklist applies. sway starts with `--unsupported-gpu` so it runs on the NVIDIA driver. The session logs one line before sway starts:
+
+```
+bench-suite session: graphics entry=<default|safe> nvidia=<loaded|not-loaded> nouveau=<loaded|not-loaded> drm=<driver of each DRM card>
+```
+
+**QEMU check.** `ENTRY=default|safe usb/qemu-check.sh` writes `timeout menu-force` to the copy of the stick's `loader.conf`, screendumps the menu, picks the entry with the arrow keys and fails if the graphics line names another entry or shows `nvidia=loaded`. Both entries passed every check of sections 9, 10 and 2 (launcher, calcbench, gcad on the example part, settings, persistence over a second boot) on llvmpipe:
+
+| Entry | graphics line | First frame |
+|---|---|---|
+| default | `entry=default nvidia=not-loaded nouveau=not-loaded drm=virtio-pci` | 5.7 s |
+| safe | `entry=safe nvidia=not-loaded nouveau=not-loaded drm=virtio-pci` | 5.7 s |
+
+virgl was not run this time. The host side of virgl renders on the host GPU, which on the desktop that built this is an NVIDIA card in use. With the host EGL forced to Mesa software (llvmpipe, no `/dev/dri` in the container) QEMU starts and the guest negotiates `VIRTIO_GPU_F_VIRGL`, but the guest's EGL device query fails and wgpu falls back to llvmpipe, so that run proves nothing about virgl. The virgl path is unchanged by this work (no Mesa package changed and the NVIDIA modules do not bind to virtio), and the `usb-image` CI job can run `GPU=virgl` on a runner where a GPU is free.
+
+![boot menu](usb-image/nvidia-boot-menu.png)
+![default entry launcher](usb-image/nvidia-default-01-launcher.png)
+![default entry gcad](usb-image/nvidia-default-06-gcad-model.png)
+![safe entry launcher](usb-image/nvidia-safe-01-launcher.png)
+![safe entry gcad](usb-image/nvidia-safe-06-gcad-model.png)
+
+**Size** (both built on 30 Nov 2026 from the same `tools.lock` and package list, `NVIDIA=0` for the first):
+
+| | Without NVIDIA | With NVIDIA | Added |
+|---|---|---|---|
+| Root file tree | 2,143,504,151 B | 2,696,739,498 B | 553 MB |
+| Root squashfs (partition 2) | 976,703,488 B | 1,189,683,200 B | 213 MB |
+| UKI | 49,971,200 B | 49,971,712 B | 0 |
+| Raw image | 1,783,078,912 B | 1,996,058,624 B | 213 MB |
+| `zstd -19 --long=27` (the release asset) | 1,013,715,750 B | 1,218,604,136 B | 205 MB |
+
+The release asset is 1.13 GiB, under the 1.8 GiB limit from #1659 by 0.67 GiB. The raw image is 1.86 GiB once unpacked, which is what lands on the stick; a 4 GB stick is still enough. The biggest parts are `libnvidia-gpucomp` (130 MB), `libcuda` (101 MB), the GSP firmware (99 MB), `libnvidia-ptxjitcompiler` (42 MB), `libnvidia-rtcore` (37 MB) and the modules (35 MB).
+
+**Hand check on real hardware** (one photo per step; the graphics line is in `journalctl -t bench-session`, open a terminal with Super+Enter):
+
+1. NVIDIA desktop, Turing (RTX 20 series) or newer, default entry:
+   - the graphics line shows `entry=default nvidia=loaded nouveau=not-loaded drm=nvidia`;
+   - `nvidia-smi` in a terminal lists the card with driver 620.70.10 and the CUDA version it supports;
+   - Settings shows the renderer as the NVIDIA card, Vulkan, driver `NVIDIA 620.70.10`;
+   - ngrind on its CUDA backend finds the card and runs;
+   - gcad opens `/usr/share/bench-suite/examples/lid.gcad` and orbits it smoothly.
+2. The same PC, "Safe graphics" from the boot menu (hold an arrow key while the stick boots if the menu has already gone):
+   - the graphics line shows `entry=safe nvidia=not-loaded nouveau=loaded drm=nouveau`;
+   - Settings shows `NVK ...`, Vulkan; `nvidia-smi` fails with "couldn't communicate with the NVIDIA driver", as expected.
+3. An NVIDIA card older than Turing (GTX 10 series or older) on the default entry: the open modules refuse it. Note whether the launcher still comes up (llvmpipe through simpledrm or efifb is expected, or a black screen); then confirm "Safe graphics" gives nouveau.
+4. AMD laptop, default entry: graphics line `nvidia=not-loaded drm=amdgpu`, renderer radv.
+5. Intel laptop, default entry: graphics line `nvidia=not-loaded drm=i915` (or `xe`), renderer anv.
+6. An Optimus laptop (Intel or AMD iGPU with an NVIDIA dGPU), default entry: the launcher on the iGPU, `nvidia-smi` lists the dGPU.

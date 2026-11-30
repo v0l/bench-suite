@@ -37,11 +37,17 @@ root=$work/rootfs
 esp=$work/esp
 
 packages=$(grep -v '^#' "$here/packages" | grep -v '^$' | paste -sd, -)
+nvidia_hook=()
+rm -f "$out/NVIDIA-LICENSE.txt"
+if [ "${NVIDIA:-1}" = 1 ]; then
+    nvidia_hook=(--customize-hook="$here/nvidia.sh \"\$1\" $out")
+fi
 say "mmdebstrap trixie"
 mmdebstrap --variant=minbase --mode=root --components=main,non-free-firmware \
     --include="$packages" \
     --setup-hook='mkdir -p "$1/etc/dracut.conf.d"' \
     --setup-hook="cp $here/rootfs/etc/dracut.conf.d/10-bench.conf \"\$1/etc/dracut.conf.d/\"" \
+    "${nvidia_hook[@]}" \
     --customize-hook='chroot "$1" dpkg-query -W -f="\${Package} \${Version}\n" > "$1/usr/share/doc/packages.txt"' \
     trixie "$root" http://deb.debian.org/debian
 cp "$root/usr/share/doc/packages.txt" "$out/packages.txt"
@@ -119,7 +125,8 @@ say "configure"
 cp -r --no-preserve=ownership "$here/rootfs/." "$root/"
 chown -R root:root "$root/etc" "$root/usr/lib/bench-suite" "$root/usr/share/bench-suite"
 chmod 0755 "$root/usr/lib/bench-suite/launch" "$root/usr/lib/bench-suite/session" \
-    "$root/usr/lib/bench-suite/grow-data" "$root/usr/lib/bench-suite/report"
+    "$root/usr/lib/bench-suite/grow-data" "$root/usr/lib/bench-suite/report" \
+    "$root/usr/lib/bench-suite/graphics"
 chroot "$root" useradd --create-home --shell /bin/bash --comment "bench suite" bench
 chroot "$root" passwd --lock bench
 chroot "$root" passwd --lock root
@@ -146,15 +153,23 @@ rm -rf "${root:?}/boot"/* "$root/var/cache/apt"/*.bin "$root/var/lib/apt/lists"/
 say "uki"
 mkdir -p "$esp/EFI/BOOT" "$esp/EFI/Linux" "$esp/loader"
 cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi "$esp/EFI/BOOT/BOOTX64.EFI"
-printf 'timeout 0\nconsole-mode keep\n' >"$esp/loader/loader.conf"
+printf 'timeout 3\nconsole-mode keep\n' >"$esp/loader/loader.conf"
 cmdline="ro rootfstype=squashfs systemd.volatile=overlay console=tty1 console=ttyS0 quiet loglevel=3 systemd.show_status=error"
+nvidia_mods=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm,nvidia_peermem
+ukify build \
+    --profile="$(printf 'TITLE=Bench Suite (Safe graphics)\nID=safe')" \
+    --cmdline="$cmdline bench.graphics=safe module_blacklist=$nvidia_mods" \
+    --output="$work/profile-safe.efi"
 ukify build \
     --linux="$work/vmlinuz" \
     --initrd="$work/initrd.img" \
-    --cmdline="$cmdline" \
+    --profile="$(printf 'TITLE=Bench Suite\nID=default')" \
+    --cmdline="$cmdline bench.graphics=default module_blacklist=nouveau,nova_core" \
     --os-release="@$root/usr/lib/os-release" \
     --uname="$kver" \
+    --join-profile="$work/profile-safe.efi" \
     --output="$esp/EFI/Linux/bench-suite-$suite_tag.efi"
+ukify inspect "$esp/EFI/Linux/bench-suite-$suite_tag.efi" | grep -A3 -E '^\.(profile|cmdline)'
 
 say "data"
 bench_uid=$(chroot "$root" id -u bench)

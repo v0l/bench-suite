@@ -56,9 +56,10 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends mmdebstrap systemd-ukify systemd-repart \
             systemd-boot-efi squashfs-tools dosfstools mtools curl ca-certificates zstd \
-            qemu-system-x86 ovmf bc python3 python3-pil fdisk e2fsprogs
+            qemu-system-x86 ovmf bc python3 python3-pil fdisk e2fsprogs xz-utils
       - run: usb/build.sh --launcher launcher/bench-suite --out usb-out
       - run: usb/qemu-check.sh usb-out/bench-suite-usb.img usb-out/check
+      - run: ENTRY=safe SKIP_TOOLS=1 QMP_PORT=4445 usb/qemu-check.sh usb-out/bench-suite-usb.img usb-out/check-safe
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -68,7 +69,12 @@ jobs:
             usb-out/check/serial.log
             usb-out/check/boot-time.txt
             usb-out/check/*-report.txt
+            usb-out/check/*-graphics.txt
+            usb-out/check-safe/*.png
+            usb-out/check-safe/*.txt
+            usb-out/check-safe/serial.log
             usb-out/build.log
             usb-out/sizes.txt
+            usb-out/NVIDIA-LICENSE.txt
             usb-out/packages.txt
             usb-out/VERSIONS

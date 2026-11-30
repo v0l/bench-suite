@@ -21,11 +21,12 @@ serial=$out/serial.log
 say() { printf '[%(%H:%M:%S)T] %s\n' -1 "$*"; }
 
 accel=(-accel kvm -cpu host)
-[ -w /dev/kvm ] || { say "no /dev/kvm, falling back to TCG"; accel=(-accel tcg -cpu max); timeout=$((timeout * 6)); }
+slow=1
+[ -w /dev/kvm ] || { say "no /dev/kvm, falling back to TCG"; accel=(-accel tcg -cpu max); timeout=$((timeout * 6)); slow=6; }
 
 case ${GPU:-llvmpipe} in
     llvmpipe) gpu_device=(-device virtio-vga); gpu_display=(-display none) ;;
-    virgl) gpu_device=(-device virtio-vga-gl); gpu_display=(-display egl-headless -vnc 127.0.0.1:${VNC_DISPLAY:-77}) ;;
+    virgl) gpu_device=(-device virtio-vga-gl); gpu_display=(-display egl-headless -vnc "127.0.0.1:${VNC_DISPLAY:-77}") ;;
     *) echo "GPU must be llvmpipe or virgl" >&2; exit 2 ;;
 esac
 
@@ -34,6 +35,16 @@ rm -f "$disk"
 truncate -s 16G "$disk"
 dd if="$image" of="$disk" bs=4M conv=notrunc,sparse status=none
 say "wrote $image to a 16 GB sparse stick"
+entry=${ENTRY:-default}
+case $entry in
+    default) menu_downs=0 ;;
+    safe) menu_downs=1 ;;
+    *) echo "ENTRY must be default or safe" >&2; exit 2 ;;
+esac
+esp_offset=$(($(sfdisk -d "$disk" | awk -v d="${disk}1" '$1 == d { gsub(",", "", $4); print $4 }') * 512))
+printf 'timeout menu-force\nconsole-mode keep\n' >"$out/loader.conf"
+mcopy -o -i "$disk@@$esp_offset" "$out/loader.conf" ::/loader/loader.conf
+say "boot menu forced on, entry $entry"
 
 boot_vm() {
     : >"$serial"
@@ -192,9 +203,33 @@ power_off() {
     say "powered off after ${waited}s"
 }
 
+pick_entry() {
+    sleep $((6 * slow))
+    shot 00-boot-menu
+    local i
+    for ((i = 0; i < menu_downs; i++)); do
+        keys down
+        sleep 0.5
+    done
+    keys ret
+    say "picked entry $entry from the menu"
+}
+
+check_graphics() {
+    wait_for "bench-suite session: graphics" 30
+    local line
+    line=$(grep -o 'bench-suite session: graphics .*' "$serial" | head -n1 | tr -d '\r')
+    say "$line"
+    echo "$line" >"$out/$1-graphics.txt"
+    [[ $line == *"entry=$entry "* ]] || { say "booted the wrong entry, want $entry"; exit 1; }
+    [[ $line == *"nvidia=not-loaded"* ]] || { say "the nvidia module loaded on a PC with no NVIDIA card"; exit 1; }
+}
+
 say "first boot of $image"
 boot_vm
+pick_entry
 wait_for "bench-suite: first frame" "$timeout"
+check_graphics first
 frame=$(grep -o 'first frame [0-9.]*s after kernel start' "$serial" | head -n1)
 say "launcher up: $frame (wall clock $(echo "$(date +%s.%N) - $start" | bc)s from qemu start)"
 echo "$frame" >"$out/boot-time.txt"
@@ -216,7 +251,9 @@ stick=$(stat -c %s "$disk")
 part=$(field first part)
 fs=$(field first fs)
 say "stick $stick bytes, BENCH_DATA partition $part, filesystem $fs"
-[ "$part" -gt $((stick * 9 / 10)) ] || { say "BENCH_DATA did not grow to fill the stick"; exit 1; }
+image_bytes=$(stat -c %s "$image")
+room=$((stick - image_bytes + 256 * 1024 * 1024 - 4 * 1024 * 1024))
+[ "$part" -ge "$room" ] || { say "BENCH_DATA did not grow to fill the stick: $part, want at least $room"; exit 1; }
 [ "$fs" -gt $((stick * 8 / 10)) ] || { say "the data filesystem did not grow"; exit 1; }
 [ "$(field first home_bind)" = yes ] || { say "/home/bench is not a bind mount"; exit 1; }
 
@@ -226,7 +263,9 @@ power_off
 
 say "second boot"
 boot_vm
+pick_entry
 wait_for "bench-suite: first frame" "$timeout"
+check_graphics second
 sleep 8
 shot 20-second-boot
 wait_report second
