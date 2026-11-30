@@ -58,6 +58,8 @@ pub struct Row {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mountpoint: Option<String>,
     pub mounted_ro: bool,
+    #[serde(default)]
+    pub top_not_ours: bool,
     pub dirty: bool,
     pub tools: bool,
 }
@@ -90,6 +92,9 @@ impl Row {
                 format!("mounted read-only at {m} because the disk was not shut down cleanly")
             }
             Some(m) if self.mounted_ro => format!("mounted read-only at {m}"),
+            Some(m) if self.top_not_ours => format!(
+                "mounted at {m}, writes allowed, but its top folder belongs to another user: write inside a folder you own"
+            ),
             Some(m) => format!("mounted at {m}, writes allowed"),
             None if self.dirty => {
                 "not mounted, the disk was not shut down cleanly so it will mount read-only".into()

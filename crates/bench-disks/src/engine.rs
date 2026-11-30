@@ -30,6 +30,7 @@ pub struct Block {
     pub dirty: bool,
     pub on_stick: bool,
     pub unlocked: bool,
+    pub top_not_ours: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -270,6 +271,7 @@ impl Engine {
                     path: disk.map(|d| d.path.clone()),
                     mountpoint: b.mounted.first().cloned(),
                     mounted_ro: b.mounted_ro,
+                    top_not_ours: b.top_not_ours && !b.mounted_ro,
                     dirty: b.dirty,
                     tools: tools.as_deref() == Some(b.uuid.as_str()),
                 }

@@ -109,6 +109,10 @@ pub fn blocks_from(objects: &Objects, mounts: &[probe::MountInfo]) -> Vec<Block>
         });
         let unlocked = ifaces.get(ENCRYPTED).is_some_and(|e| path(e, "CleartextDevice") != "/");
         let device = props_device(block);
+        let (uid, _) = own_ids();
+        let top_not_ours = mounted.first().is_some_and(|m| {
+            std::fs::metadata(m).is_ok_and(|md| md.uid() != uid && md.mode() & 0o002 == 0)
+        });
         let dirty = (mounted.is_empty() || mounted_ro) && udev_dirty(number(block, "DeviceNumber"));
         out.push(Block {
             object,
@@ -125,6 +129,7 @@ pub fn blocks_from(objects: &Objects, mounts: &[probe::MountInfo]) -> Vec<Block>
             dirty,
             on_stick,
             unlocked,
+            top_not_ours,
         });
     }
     out.sort_by(|a, b| a.device.cmp(&b.device));
@@ -231,12 +236,16 @@ impl Udisks for Udisks2 {
     }
 
     fn user_ids(&self) -> (u32, u32) {
-        std::fs::metadata("/proc/self").map(|m| (m.uid(), m.gid())).unwrap_or((1000, 1000))
+        own_ids()
     }
 
     fn ntfs_driver(&self) -> String {
         ntfs_driver()
     }
+}
+
+fn own_ids() -> (u32, u32) {
+    std::fs::metadata("/proc/self").map(|m| (m.uid(), m.gid())).unwrap_or((1000, 1000))
 }
 
 pub fn ntfs_driver() -> String {

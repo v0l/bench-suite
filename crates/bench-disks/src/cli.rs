@@ -71,12 +71,21 @@ fn dispatch(args: &[String]) -> Result<String, EngineError> {
                 .collect::<Vec<_>>()
                 .join("\n"))
         }
-        "mount" => engine()?.mount(need(a)?, b.map(String::as_str)),
-        "unmount" => engine()?.unmount(need(a)?),
+        "mount" => {
+            let mut e = engine()?;
+            let at = e.mount(need(a)?, b.map(String::as_str))?;
+            let how = if e.registry.get(need(a)?).is_some_and(|d| d.writable) {
+                "writes allowed"
+            } else {
+                "read-only"
+            };
+            Ok(format!("mounted at {at}, {how}"))
+        }
+        "unmount" => engine()?.unmount(need(a)?).map(|m| format!("unmounted {m}")),
         "writes" => engine()?.set_writable(need(a)?, on_off(b)?),
-        "path" => engine()?.set_path(need(a)?, need(b)?),
+        "path" => engine()?.set_path(need(a)?, need(b)?).map(|p| format!("mounts at {p}")),
         "auto" => engine()?.set_auto(need(a)?, on_off(b)?).map(|()| String::new()),
-        "forget" => engine()?.forget(need(a)?),
+        "forget" => engine()?.forget(need(a)?).map(|p| format!("forgot the disk at {p}")),
         "unlock" => {
             let mut pass = String::new();
             std::io::stdin().lock().read_line(&mut pass)?;

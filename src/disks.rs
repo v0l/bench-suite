@@ -15,6 +15,7 @@ const FILE_MANAGERS: [&str; 4] = ["pcmanfm-qt", "pcmanfm", "thunar", "nautilus"]
 #[derive(Debug, Clone, PartialEq)]
 pub enum DiskAct {
     Mount(String),
+    MountAt(String, String),
     Unmount(String),
     Writes(String, bool),
     Path(String, String),
@@ -29,6 +30,7 @@ impl DiskAct {
         let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect();
         match self {
             DiskAct::Mount(u) => v(&["mount", u]),
+            DiskAct::MountAt(u, p) => v(&["mount", u, p]),
             DiskAct::Unmount(u) => v(&["unmount", u]),
             DiskAct::Writes(u, on) => v(&["writes", u, if *on { "on" } else { "off" }]),
             DiskAct::Path(u, p) => v(&["path", u, p]),
@@ -46,11 +48,12 @@ pub struct Disks {
     pub available: bool,
     pub open: bool,
     pub rows: Vec<Row>,
-    pub paths: HashMap<String, String>,
+    pub paths: HashMap<String, (String, String)>,
     pub passphrases: HashMap<String, String>,
     pub helper: Option<PathBuf>,
     pub sent: Vec<DiskAct>,
     pub busy: bool,
+    acting: bool,
     listed: Option<Instant>,
     done: (Sender<Done>, Receiver<Done>),
 }
@@ -66,6 +69,7 @@ impl Default for Disks {
             helper: None,
             sent: Vec::new(),
             busy: false,
+            acting: false,
             listed: None,
             done: channel(),
         }
@@ -168,6 +172,7 @@ impl Disks {
         while let Ok((rows, msg)) = self.done.1.try_recv() {
             self.rows = rows;
             self.busy = false;
+            self.acting = false;
             if msg.is_some() {
                 said = msg;
             }
@@ -190,6 +195,7 @@ impl Disks {
             return;
         };
         self.busy = true;
+        self.acting = act.is_some();
         self.listed = Some(Instant::now());
         let tx = self.done.0.clone();
         let ctx = ctx.clone();
@@ -258,7 +264,7 @@ impl Disks {
                 }
                 Line::new().value(row.name()).elided(ui);
                 Line::new().note(facts.join("  ")).tint(LEGEND).wrapped(ui);
-                let tint = if row.dirty || row.note.is_some() {
+                let tint = if row.dirty || row.note.is_some() || row.mounted_ro {
                     WARN
                 } else if row.mountpoint.is_some() {
                     OK
@@ -286,7 +292,8 @@ impl Disks {
         let pass = self.passphrases.entry(row.uuid.clone()).or_default();
         ui.label(legend("passphrase"));
         let r = egui_bench::form::secret(ui, pass);
-        let go = ui.add(Key::new("unlock").solid(READOUT).enabled(!pass.is_empty() && !self.busy));
+        let go =
+            ui.add(Key::new("unlock").solid(READOUT).enabled(!pass.is_empty() && !self.acting));
         let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         if (go.clicked() || enter) && !pass.is_empty() {
             acts.push(DiskAct::Unlock(row.uuid.clone(), pass.clone()));
@@ -295,15 +302,22 @@ impl Disks {
 
     fn path_row(&mut self, ui: &mut Ui, row: &Row, acts: &mut Vec<DiskAct>, narrow: bool) {
         let recorded = row.path.clone().or_else(|| row.mountpoint.clone()).unwrap_or_default();
-        let text = self.paths.entry(row.uuid.clone()).or_insert_with(|| recorded.clone());
-        let changed = *text != recorded && row.known;
+        let entry = self
+            .paths
+            .entry(row.uuid.clone())
+            .or_insert_with(|| (recorded.clone(), recorded.clone()));
+        if entry.0 != recorded {
+            *entry = (recorded.clone(), recorded.clone());
+        }
+        let text = &mut entry.1;
+        let changed = *text != recorded && row.known && !text.trim().is_empty();
         ui.label(legend("folder"));
         let hint = if row.known { "where it mounts" } else { "default under /media/bench" };
         let reserve = if changed && !narrow { 90.0 } else { 0.0 };
         let r = egui_bench::form::field_then(ui, text, hint, reserve, |_| {});
         let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         if changed {
-            let save = ui.add(Key::new("move here").outline(READOUT).enabled(!self.busy));
+            let save = ui.add(Key::new("move here").outline(READOUT).enabled(!self.acting));
             if save.clicked() || enter {
                 acts.push(DiskAct::Path(row.uuid.clone(), text.trim().to_string()));
             }
@@ -311,7 +325,7 @@ impl Disks {
     }
 
     fn buttons(&mut self, ui: &mut Ui, row: &Row, acts: &mut Vec<DiskAct>) {
-        let idle = !self.busy;
+        let idle = !self.acting;
         let uuid = row.uuid.clone();
         if row.present && row.supported {
             match &row.mountpoint {
@@ -325,12 +339,17 @@ impl Disks {
                 }
                 None => {
                     if ui.add(Key::new("mount").solid(READOUT).enabled(idle)).clicked() {
-                        let typed = self.paths.get(&uuid).map(|p| p.trim().to_string());
+                        let typed = self.paths.get(&uuid).map(|(_, p)| p.trim().to_string());
                         let recorded = row.path.clone().unwrap_or_default();
-                        if let Some(p) = typed.filter(|p| !p.is_empty() && *p != recorded) {
-                            acts.push(DiskAct::Path(uuid.clone(), p));
+                        let moved = typed.filter(|p| !p.is_empty() && *p != recorded);
+                        match moved {
+                            Some(p) if row.known => {
+                                acts.push(DiskAct::Path(uuid.clone(), p));
+                                acts.push(DiskAct::Mount(uuid.clone()));
+                            }
+                            Some(p) => acts.push(DiskAct::MountAt(uuid.clone(), p)),
+                            None => acts.push(DiskAct::Mount(uuid.clone())),
                         }
-                        acts.push(DiskAct::Mount(uuid.clone()));
                     }
                 }
             }

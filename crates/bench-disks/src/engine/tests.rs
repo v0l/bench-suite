@@ -313,6 +313,21 @@ fn the_tools_folder_needs_a_writable_mount() {
 }
 
 #[test]
+fn a_writable_disk_whose_top_folder_is_not_ours_says_so() {
+    let b = Block { top_not_ours: true, ..fs("s1", "SPARE", "ext4", "vdb") };
+    let rig = Rig::new(vec![b]);
+    rig.engine().set_writable("s1", true).unwrap();
+    rig.engine().mount("s1", None).unwrap();
+    let rows = rig.engine().rows().unwrap();
+    assert!(rows[0].state().contains("top folder belongs to another user"), "{}", rows[0].state());
+    rig.engine().set_writable("s1", false).unwrap();
+    assert_eq!(
+        rig.engine().rows().unwrap()[0].state(),
+        "mounted read-only at /media/bench/spare_s1"
+    );
+}
+
+#[test]
 fn changing_the_path_of_a_mounted_disk_moves_the_mount() {
     let rig = Rig::new(vec![fs("a1", "DATA", "ext4", "vdb")]);
     rig.engine().mount("a1", None).unwrap();
