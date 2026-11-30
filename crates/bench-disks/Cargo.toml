@@ -1,0 +1,29 @@
+[package]
+name = "bench-disks"
+description = "Remembers the PC's disks by filesystem UUID on the bench suite USB image and mounts the known ones through udisks2"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/v0l/bench-suite"
+
+[lib]
+name = "bench_disks"
+
+[[bin]]
+name = "bench-disks"
+path = "src/main.rs"
+required-features = ["udisks"]
+
+[features]
+default = ["udisks"]
+udisks = ["dep:zbus"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+zbus = { version = "5", optional = true, default-features = false, features = ["blocking-api", "async-io"] }
+
+[dev-dependencies]
+tempfile = "3"

@@ -26,6 +26,11 @@ egui_extras = { version = "0.37", default-features = false, features = ["svg", "
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 serde_json = "1"
 sha2 = "0.11"
+serde = { version = "1", features = ["derive"] }
+bench-disks = { path = "crates/bench-disks" }
+
+[workspace]
+members = ["crates/bench-disks"]
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
