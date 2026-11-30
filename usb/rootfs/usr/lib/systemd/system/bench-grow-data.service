@@ -1,0 +1,15 @@
+[Unit]
+Description=Grow BENCH_DATA to fill the stick
+DefaultDependencies=no
+After=systemd-udevd.service systemd-udev-trigger.service
+Before=local-fs-pre.target
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/bench-suite/grow-data
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sysinit.target

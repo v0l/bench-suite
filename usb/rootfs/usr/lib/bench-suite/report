@@ -1,0 +1,18 @@
+#!/bin/sh
+part=$(findmnt -no SOURCE /var/lib/bench) || { echo "bench-report: data=unmounted"; exit 0; }
+disk=/dev/$(lsblk -ndo PKNAME "$part")
+disk_bytes=$(lsblk -bndo SIZE "$disk")
+part_bytes=$(lsblk -bndo SIZE "$part")
+fs_bytes=$(df -B1 --output=size /var/lib/bench | tail -n1 | tr -d ' ')
+home=no
+findmnt -n /home/bench >/dev/null && home=yes
+file=no
+[ -e /home/bench/persist-check ] && file=yes
+keep=none
+store=$(find /home/bench/.local/share -name app.ron 2>/dev/null | head -n1)
+[ -n "$store" ] && keep=$(grep -o '"source.keep":[^,}]*' "$store" | head -n1 | tr -d ' ')
+span() {
+    systemctl show "$1" -p ExecMainStartTimestampMonotonic -p ExecMainExitTimestampMonotonic |
+        awk -F= '/Start/ { s = $2 } /Exit/ { e = $2 } END { if (e > s) printf "%.2f", (e - s) / 1000000; else printf "none" }'
+}
+echo "bench-report: disk=$disk_bytes part=$part_bytes fs=$fs_bytes home_bind=$home persist_file=$file keep=$keep grow_s=$(span bench-grow-data.service) growfs_s=$(span systemd-growfs@var-lib-bench.service)"

@@ -2,6 +2,9 @@
 systemd
 systemd-sysv
 udev
+systemd-repart
+util-linux
+e2fsprogs
 dbus
 libpam-systemd
 dracut

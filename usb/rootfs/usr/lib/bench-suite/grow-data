@@ -1,0 +1,6 @@
+#!/bin/sh
+udevadm settle --timeout=10
+part=$(readlink -f /dev/disk/by-partlabel/BENCH_DATA) || exit 0
+[ -b "$part" ] || exit 0
+disk=/dev/$(lsblk -ndo PKNAME "$part")
+exec systemd-repart --dry-run=no --definitions=/usr/lib/bench-suite/repart.d "$disk"

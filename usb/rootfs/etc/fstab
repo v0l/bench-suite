@@ -1,0 +1,4 @@
+PARTLABEL=BENCH_DATA /var/lib/bench ext4 defaults,noatime,nofail,x-systemd.growfs,x-systemd.device-timeout=15s 0 2
+/var/lib/bench/home /home/bench none bind,nofail,x-systemd.requires-mounts-for=/var/lib/bench 0 0
+/var/lib/bench/NetworkManager /etc/NetworkManager/system-connections none bind,nofail,x-systemd.requires-mounts-for=/var/lib/bench 0 0
+/var/lib/bench/bluetooth /var/lib/bluetooth none bind,nofail,x-systemd.requires-mounts-for=/var/lib/bench 0 0
