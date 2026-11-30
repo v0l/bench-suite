@@ -444,7 +444,7 @@ A disk that is not present keeps its entry and shows as "not in this machine"; i
 
 **How a mount happens.** `bench-disks` adds an fstab configuration item to the udisks2 block object (`UUID=<uuid> <path> <type> ro|rw,nosuid,nodev,noauto,nofail`), then calls `Filesystem.Mount`, which mounts at that path and creates the folder; the item is removed on unmount. The options are only ever in udisks' fstab entry, nothing else in `/etc` changes, and `/etc` is a tmpfs anyway.
 
-**Read-only by default, and why.** A disk from another PC usually belongs to another operating system. Writing to it from a stick risks that system's data: Windows with Fast Startup leaves NTFS hibernated, and a Linux disk may be part of a system with its own idea of what is on it. So a disk mounts read-only until the user says otherwise, per disk, and that choice is remembered. A disk whose journal is dirty (ext3 and ext4 `needs_recovery`, exfat `VolumeDirty`, ntfs `$Volume` dirty flag) mounts read-only even with writes allowed, with `noload` on ext4 (and `norecovery` on xfs, `rescue=nologreplay` on btrfs) so mounting does not replay the journal either, and the page says "mounted read-only because the disk was not shut down cleanly". Nothing in this feature formats, repartitions or checks a disk.
+**Read-only by default, and why.** A disk from another PC usually belongs to another operating system. Writing to it from a stick risks that system's data: Windows with Fast Startup leaves NTFS hibernated, and a Linux disk may be part of a system with its own idea of what is on it. So a disk mounts read-only until the user says otherwise, per disk, and that choice is remembered. A disk whose journal is dirty (ext3 and ext4 `needs_recovery`, exfat `VolumeDirty`, ntfs `$Volume` dirty flag) mounts read-only even with writes allowed, with `noload` on ext4 (and `norecovery` on xfs, `rescue=nologreplay` on btrfs) so mounting does not replay the journal either, and the page says "mounted read-only because the disk was not shut down cleanly". While it is mounted that way the switch reads "allow writes: needs a clean disk" and is disabled. Nothing in this feature formats, repartitions or checks a disk.
 
 A freshly made ext4 or xfs disk has a top folder owned by root. With writes allowed the user can write wherever the disk's own permissions let them, and the page says when the top folder belongs to another user; `bench-disks` does not change ownership on another system's disk.
 
@@ -465,6 +465,7 @@ A freshly made ext4 or xfs disk has a top folder owned by root. With writes allo
 | **Use this disk for tool data** on CARD, then gcad from the launcher | registry `tools_dir` set, gcad's environment has `BENCH_TOOLS_DIR=/media/bench/card_7f3fecaf/bench-tools` |
 | **Open** | foot in the disk's folder (the image ships no file manager) |
 | **Forget** on DIRTY | unmounted, entry gone, the card goes back to "not mounted" |
+| **Unmount** on a disk the service mounted by itself after a reboot | buttons are live as soon as the page opens; the disk unmounts and stays unmounted until it is unplugged or the PC restarts (the held list is in `$XDG_RUNTIME_DIR/bench-disks-held`) |
 | 390x844 VM (`XRES=390 YRES=844`) | header buttons on their own row, cards and buttons wrap, nothing cut off |
 
 The egui test `the_disks_page_fits_phone_and_desktop` lays the page out at 1280x800, 390x844 and 412x900, and the engine tests in `crates/bench-disks` cover the rules above with a fake udisks backend.
@@ -474,6 +475,8 @@ The egui test `the_disks_page_fits_phone_and_desktop` lays the page out at 1280x
 ![after a reboot with the drives swapped](usb-image/disks-b01-reboot-swapped.png)
 ![another machine](usb-image/disks-c01-other-machine.png)
 ![a dirty ext4 disk](usb-image/disks-d02-dirty-readonly.png)
+![the writes switch on a dirty disk](usb-image/disks-dirty-switch-1280x800.png)
+![the writes switch on a dirty disk, phone width](usb-image/disks-dirty-switch-390x844.png)
 ![phone width](usb-image/disks-n02-phone-card.png)
 ![tool data on a disk, phone width](usb-image/disks-n03-phone-tools-dir.png)
 
