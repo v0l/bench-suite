@@ -83,7 +83,10 @@ mod tests {
         for words in ["which tools are installed", "list_tools", "gcad and agentee are installed"] {
             assert!(text.contains(words), "missing {words:?} in:\n{text}");
         }
-        assert!(text.contains("thinking") || text.contains("list the tools"), "no reasoning block:\n{text}");
+        assert!(
+            text.contains("thinking") || text.contains("list the tools"),
+            "no reasoning block:\n{text}"
+        );
     }
 
     #[test]

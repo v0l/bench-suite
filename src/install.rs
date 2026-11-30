@@ -25,13 +25,29 @@ pub fn home(tool: &Tool) -> PathBuf {
     root().join(tool.name)
 }
 
+fn versions_in(dir: &Path) -> Vec<(String, String)> {
+    fs::read_to_string(dir.join(VERSIONS_FILE)).map(|t| read_versions(&t)).unwrap_or_default()
+}
+
+fn user_versions() -> Vec<(String, String)> {
+    versions_in(&root())
+}
+
 pub fn versions() -> Vec<(String, String)> {
-    fs::read_to_string(root().join(VERSIONS_FILE)).map(|t| read_versions(&t)).unwrap_or_default()
+    let seeded = crate::image::seed().map(versions_in).unwrap_or_default();
+    merge(&seeded, &user_versions())
+}
+
+fn merge(seed: &[(String, String)], user: &[(String, String)]) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> =
+        seed.iter().filter(|(n, _)| !user.iter().any(|(u, _)| u == n)).cloned().collect();
+    out.extend(user.iter().cloned());
+    out
 }
 
 fn record(tool: &Tool, version: &str) -> Result<(), String> {
     let _held = VERSIONS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut all = versions();
+    let mut all = user_versions();
     all.retain(|(n, _)| n != tool.name);
     all.push((tool.name.to_string(), version.to_string()));
     fs::create_dir_all(root()).map_err(|e| e.to_string())?;
@@ -45,13 +61,20 @@ fn kept(tool: &Tool) -> PathBuf {
 
 /// The copy of `tool` that a system installer put on this machine.
 pub fn installed(tool: &Tool) -> Option<PathBuf> {
-    crate::catalog::locate(&system::places(tool), tool.bin).filter(|p| system::is_installed_app(p))
+    crate::catalog::locate(&system::places(tool), tool.bin)
+        .filter(|p| system::is_installed_app(p) && !crate::image::seeded(p))
 }
 
 /// A copy the suite unpacked into its own folder, as earlier versions and tools without an
 /// installer do.
 pub fn portable(tool: &Tool) -> Option<PathBuf> {
-    crate::catalog::locate(&[home(tool)], tool.bin).filter(|p| p.starts_with(root()))
+    portable_in(&root(), crate::image::seed(), tool)
+}
+
+fn portable_in(user: &Path, seed: Option<&Path>, tool: &Tool) -> Option<PathBuf> {
+    std::iter::once(user).chain(seed).find_map(|base| {
+        crate::catalog::locate(&[base.join(tool.name)], tool.bin).filter(|p| p.starts_with(base))
+    })
 }
 
 pub fn place(
@@ -178,7 +201,7 @@ pub fn remove(tool: &Tool, keep_source: bool) -> Result<(), String> {
     crate::launcher::unregister(tool)?;
     let _held = VERSIONS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     crate::source::discard_home(&home(tool), keep_source)?;
-    let mut all = versions();
+    let mut all = user_versions();
     all.retain(|(n, _)| n != tool.name);
     fs::write(root().join(VERSIONS_FILE), write_versions(&all)).map_err(|e| e.to_string())
 }
@@ -197,7 +220,15 @@ pub fn reveal(path: &Path) -> Result<(), String> {
 
 pub fn place_self(target: Target, file: &Path) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    place_suite(target, file, &fs::canonicalize(&exe).unwrap_or(exe))
+    let exe = fs::canonicalize(&exe).unwrap_or(exe);
+    let dest = if crate::image::seeded(&exe) {
+        let dest = home(&crate::catalog::SUITE).join(target.exe(crate::catalog::SUITE.bin));
+        fs::create_dir_all(home(&crate::catalog::SUITE)).map_err(|e| e.to_string())?;
+        dest
+    } else {
+        exe
+    };
+    place_suite(target, file, &dest)
 }
 
 fn place_suite(target: Target, file: &Path, dest: &Path) -> Result<(), String> {
@@ -227,6 +258,70 @@ mod tests {
     use super::*;
     use crate::catalog::TOOLS;
     use egui_bench::update::{download, latest, probe_version};
+
+    fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        list.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect()
+    }
+
+    fn scratch(label: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("bench-install-{label}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn put_exe(dir: &Path, bin: &str) -> PathBuf {
+        fs::create_dir_all(dir).unwrap();
+        let exe = dir.join(format!("{bin}{}", std::env::consts::EXE_SUFFIX));
+        fs::write(&exe, "bin").unwrap();
+        exe
+    }
+
+    #[test]
+    fn the_users_versions_win_over_the_seed_and_the_seed_fills_the_rest() {
+        let seed = pairs(&[("gcad", "0.9.0"), ("calcbench", "0.1.0"), ("ngrind", "0.2.0")]);
+        let user = pairs(&[("gcad", "0.9.4"), ("cycler", "0.2.2")]);
+        let mut got = merge(&seed, &user);
+        got.sort();
+        assert_eq!(
+            got,
+            pairs(&[
+                ("calcbench", "0.1.0"),
+                ("cycler", "0.2.2"),
+                ("gcad", "0.9.4"),
+                ("ngrind", "0.2.0")
+            ])
+        );
+        assert_eq!(merge(&seed, &[]), seed);
+        assert_eq!(merge(&[], &user), user);
+    }
+
+    #[test]
+    fn the_seed_versions_file_is_read_beside_the_seeded_tools() {
+        let seed = scratch("seed-versions");
+        fs::write(seed.join(VERSIONS_FILE), "gcad 0.9.0\ncalcbench 0.1.0\n").unwrap();
+        assert_eq!(versions_in(&seed), pairs(&[("gcad", "0.9.0"), ("calcbench", "0.1.0")]));
+        assert!(versions_in(&seed.join("missing")).is_empty());
+        fs::remove_dir_all(&seed).unwrap();
+    }
+
+    #[test]
+    fn a_tool_in_the_users_folder_wins_over_the_seeded_copy() {
+        let tool = TOOLS.iter().find(|t| t.name == "gcad").unwrap();
+        let base = scratch("precedence");
+        let user = base.join("user");
+        let seed = base.join("seed");
+        assert_eq!(portable_in(&user, Some(&seed), tool), None);
+        let seeded = put_exe(&seed.join(tool.name), tool.bin);
+        assert_eq!(portable_in(&user, Some(&seed), tool), Some(seeded.clone()));
+        assert_eq!(portable_in(&user, None, tool), None);
+        let updated = put_exe(&user.join(tool.name), tool.bin);
+        assert_eq!(portable_in(&user, Some(&seed), tool), Some(updated.clone()));
+        fs::remove_dir_all(user.join(tool.name)).unwrap();
+        assert_eq!(portable_in(&user, Some(&seed), tool), Some(seeded));
+        fs::remove_dir_all(&base).unwrap();
+    }
 
     #[test]
     #[ignore = "downloads the suite's latest release"]

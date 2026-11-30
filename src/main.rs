@@ -5,6 +5,7 @@ mod app;
 mod catalog;
 mod docs;
 mod guides;
+mod image;
 mod install;
 mod launcher;
 mod page;

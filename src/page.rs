@@ -171,7 +171,10 @@ impl Hub {
         let failed = matches!(slot.updater.install_state(), egui_bench::update::Install::Failed(_));
         match (&slot.exe, slot.wants_install(self.target)) {
             (Some(_), true) if installable => {
-                if ui.add(Key::new(if failed { "retry" } else { "update" }).solid(READOUT)).clicked() {
+                if ui
+                    .add(Key::new(if failed { "retry" } else { "update" }).solid(READOUT))
+                    .clicked()
+                {
                     acts.push(Act::Install(i));
                 }
                 ui.add_space(8.0);

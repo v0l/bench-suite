@@ -58,9 +58,27 @@ fn origin_of(file: &Path) -> Origin {
 }
 
 pub fn kept(home: &Path, name: &str) -> Vec<Kept> {
+    let seeded = crate::image::seed().map(|s| s.join(name));
+    kept_in(home, seeded.as_deref(), name)
+}
+
+fn kept_in(home: &Path, seed: Option<&Path>, name: &str) -> Vec<Kept> {
+    let mut out: Vec<Kept> = Vec::new();
+    for base in std::iter::once(home).chain(seed) {
+        for k in kept_here(base, name) {
+            if !out.iter().any(|o| o.tag == k.tag) {
+                out.push(k);
+            }
+        }
+    }
+    out.sort_by(|a, b| a.tag.cmp(&b.tag));
+    out
+}
+
+fn kept_here(home: &Path, name: &str) -> Vec<Kept> {
     let Ok(entries) = fs::read_dir(tarballs(home)) else { return Vec::new() };
     let prefix = format!("{name}-");
-    let mut out: Vec<Kept> = entries
+    entries
         .flatten()
         .filter_map(|e| {
             let file = e.path();
@@ -69,9 +87,7 @@ pub fn kept(home: &Path, name: &str) -> Vec<Kept> {
             let bytes = e.metadata().ok()?.len();
             Some(Kept { tag, origin: origin_of(&file), file, bytes })
         })
-        .collect();
-    out.sort_by(|a, b| a.tag.cmp(&b.tag));
-    out
+        .collect()
 }
 
 pub fn find(home: &Path, name: &str, tag: &str) -> Option<Kept> {
@@ -593,6 +609,36 @@ mod tests {
         assert!(extract(&home, "gcad", "v9.9.9").is_err());
         assert!(used(&home) > 0);
         fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn the_users_kept_source_wins_over_the_seed_and_the_seed_is_the_fallback() {
+        let base = home("seeded");
+        let user = base.join("user/gcad");
+        let seed = base.join("seed/gcad");
+        for (dir, tag, from) in [
+            (&seed, "v0.9.0", "archive"),
+            (&seed, "v1.0.0", "release"),
+            (&user, "v1.0.0", "archive"),
+        ] {
+            let src = tarballs(dir);
+            fs::create_dir_all(&src).unwrap();
+            let file = src.join(file_name("gcad", tag));
+            fs::write(&file, tag).unwrap();
+            fs::write(marker(&file), from).unwrap();
+        }
+        let got = kept_in(&user, Some(&seed), "gcad");
+        let tags: Vec<&str> = got.iter().map(|k| k.tag.as_str()).collect();
+        assert_eq!(tags, ["v0.9.0", "v1.0.0"]);
+        assert_eq!(got[0].file, tarballs(&seed).join("gcad-v0.9.0.tar.gz"));
+        assert_eq!(got[0].origin, Origin::Archive);
+        assert_eq!(got[1].file, tarballs(&user).join("gcad-v1.0.0.tar.gz"));
+        assert_eq!(kept_in(&user, None, "gcad").len(), 1);
+        fs::remove_dir_all(tarballs(&user)).unwrap();
+        let got = kept_in(&user, Some(&seed), "gcad");
+        assert_eq!(got[1].file, tarballs(&seed).join("gcad-v1.0.0.tar.gz"));
+        assert_eq!(got[1].origin, Origin::Release);
+        fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
