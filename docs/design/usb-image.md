@@ -1,0 +1,185 @@
+# Bootable USB image (plan)
+
+The plan behind #1648: a USB stick image that boots any x86-64 PC straight into the bench-suite launcher, with every bench tool installed and its source tarball beside it, so it works with no network and no install. Settings and work persist on the stick. arm64 is a later question.
+
+This is slice 0, the plan. Nothing here is built yet. Sizes come from the real release assets (`gh release view --json assets`, 30 Nov 2026), from the copies the launcher installed on this desktop, and from Debian 13 package metadata (`apt-cache show`, installed size and `.deb` size). Boot times are estimates until slice 1 measures them.
+
+## 1. What is on the stick
+
+Every tool in `src/catalog.rs` `TOOLS`, plus the launcher itself. Each is unpacked from its Linux x86-64 `tar.gz` the way `install::place_portable` does it today (the folder holding the binary is copied whole, so `skills/`, `docs/`, `README.md` and `LICENSE` come along), and its source is kept as `source/<name>-<tag>.tar.gz` with `SHA256SUMS` and the `.from` marker, exactly as `src/source.rs` `fetch` writes it. The `.tar.gz` is used, not the `.deb`, because the launcher's own install path and its update path both use it, and because a `.deb` would put the tool under `/usr`, where `install::installed` would find it and an update in the user's folder would be shadowed.
+
+| Tool | Tag | Linux x86-64 asset | Asset | Unpacked | Source on the stick | Source | CLI | Skill |
+|---|---|---|---|---|---|---|---|---|
+| gcad | v0.9.0 | `gcad-x86_64-unknown-linux-gnu.tar.gz` | 25.2 MB | 74 MB | `gcad-v0.9.0-source.tar.gz` (release) | 20.9 MB | `gcad` | `gcad` |
+| cambench | none | **no release yet** | 0 | 0 | tag archive once tagged; HEAD is 0.08 MB | 0.08 MB | `cambench` | `cambench` |
+| agentee | v0.5.0 | `agentee-x86_64-unknown-linux-gnu.tar.gz` | 24.0 MB | 74 MB | GitHub tag archive (no source asset) | 15.9 MB | `agentee` | `agentee` |
+| printfarm | v0.2.3 | `printfarm-x86_64-unknown-linux-gnu.tar.gz` | 10.1 MB | 29 MB | release | 0.6 MB | none | none |
+| antenna-toolbox | v0.2.3 | `antenna-toolbox-v0.2.3-x86_64-unknown-linux-gnu.tar.gz` | 11.5 MB | 35 MB | release | 0.6 MB | none | none |
+| waveshark | v0.5.5 | `waveshark-0.5.5-linux-x86_64` (bare binary) | 131.8 MB | 132 MB | release | 5.0 MB | none | none |
+| radio_tool | v0.6.0 | `radio_tool-x86_64-unknown-linux-gnu.tar.gz` | 15.8 MB | 33 MB | release | 0.7 MB | `radio_tool` | none |
+| thermview | v0.1.4 | `thermview-x86_64-unknown-linux-gnu.tar.gz` | 7.9 MB | 24 MB | release | 1.0 MB | `thermview` | none |
+| battery-control | v0.1.2 | `battery-control-x86_64-unknown-linux-gnu.tar.gz` | 8.6 MB | 18 MB | release | 0.5 MB | none | none |
+| cycler | v0.2.2 | `cycler-v0.2.2-x86_64-unknown-linux-gnu.tar.gz` | 13.2 MB | 41 MB | release | 0.6 MB | `cycler` | none |
+| testbench | v0.1.5 | `testbench-v0.1.5-x86_64-unknown-linux-gnu.tar.gz` | 9.3 MB | 22 MB | release | 0.2 MB | `testbench` | none |
+| agentbench | v0.10.0 | `agentbench-v0.10.0-x86_64-unknown-linux-gnu.tar.gz` | 44.3 MB | about 120 MB | release | 2.4 MB | none | none |
+| coldbench | v0.3.0 | `coldbench-x86_64-unknown-linux-gnu.tar.gz` | 14.0 MB | 39 MB | GitHub tag archive | 0.2 MB | none | none |
+| inference-bench | v0.2.1 | `inference-bench-v0.2.1-x86_64-unknown-linux-gnu.tar.gz` | 43.6 MB | about 150 MB | release | **300.3 MB** | `inference-bench` | none |
+| calcbench | v0.1.0 | `calcbench-v0.1.0-x86_64-unknown-linux-gnu.tar.gz` | 8.2 MB | 24 MB | release | 0.6 MB | `calcbench` | `calcbench` |
+| ngrind | v0.2.0 | `ngrind-x86_64-unknown-linux-gnu.tar.gz` | 22.5 MB | 70 MB | GitHub tag archive | 0.4 MB | `ngrind` | none |
+| bench-suite | v0.9.1 | `bench-suite-x86_64-unknown-linux-gnu.tar.gz` | 14.0 MB | 41 MB | release | 0.3 MB | none | none |
+| **Total** | | | **404 MB** | **about 990 MB** | | **350 MB** | | |
+
+"Unpacked" is the size of the copy the launcher installed on this desktop (one release older for most tools); agentbench and inference-bench are estimated from their binaries in `~/.cargo/bin`. Tag archive sizes are from `git archive` of the tag (agentee, ngrind) and from codeload (coldbench).
+
+Notes:
+
+- **cambench has no release at all**, so it has no Linux x86-64 asset. The image build skips it with a line in the build log until it is tagged. Every other tool has a Linux x86-64 `tar.gz`.
+- agentee, coldbench and ngrind publish no `<name>-<tag>-source.tar.gz`, so the build falls back to the GitHub tag archive, as `source::choose` does, and marks it `archive`.
+- inference-bench's source is 300 MB, 86% of all the source on the stick. It is kept anyway: vision g2 says every tool keeps its source.
+- The CLIs listed are the `cli_bin` (or the main binary where `cli_bin` is empty and `cli` is not). The image puts a symlink for each in `/usr/local/bin`, so a terminal and an agent find them on `PATH`.
+- The four skills (`gcad`, `cambench`, `agentee`, `calcbench`) are installed into `~/.agents/skills` by `skills::install` on first start, which lands them on the data partition.
+- Runtime libraries the binaries ask for (from `readelf -d` of the installed copies): `libc`, `libm`, `libgcc_s` for all; `libstdc++` (gcad, inference-bench); `libudev` (printfarm, antenna-toolbox, cycler, testbench, coldbench); `libdbus-1` (radio_tool, battery-control, cycler, testbench); `libasound` (waveshark, agentbench); `libusb-1.0` (coldbench); `libz` (inference-bench). Vulkan, GL, Wayland, X11 and xkbcommon are opened at run time by wgpu and winit.
+
+## 2. Graphics stack
+
+The apps are egui on wgpu (Vulkan first, GL as the fallback; calcbench and ngrind also build glow) with eframe's `wayland` and `x11` features.
+
+**Compositor: sway, as a kiosk.** Started by greetd's `initial_session` as user `bench`, with a short config: `workspace_layout tabbed`, no bar, no gaps, `exec bench-suite`, the launcher is the first tab, and every tool it starts opens as another full screen tab. The tab strip is the window switcher, so a mouse user can click back to the launcher, and Super+Tab, Super+1..9 and Super+Q (close) are bound for the keyboard. A Super+Enter binding opens `foot` for the CLIs.
+
+- cage is smaller (76 KB) but shows one window: once a tool opens, there is no way back to the launcher without closing it. Rejected.
+- labwc floats windows and needs a panel to switch between them. More to configure for no gain here.
+- Xwayland is included (2.5 MB) for anything that falls back to X11.
+
+**Mesa (Debian 13, 25.0.7):** `mesa-vulkan-drivers` (radv for AMD, anv and hasvk for Intel, nvk for NVIDIA, lavapipe), `libgl1-mesa-dri` and `mesa-libgallium` (radeonsi, iris, crocus, i915, nouveau, llvmpipe, virtio_gpu), `libegl-mesa0`, `libgbm1`, `libvulkan1`. llvmpipe and lavapipe mean a PC with no supported GPU still gets a launcher, slowly. `libllvm19` (124 MB installed) is the price of radeonsi and llvmpipe; it stays.
+
+**Firmware:** `firmware-amd-graphics`, `firmware-intel-graphics`, `firmware-nvidia-graphics` (nouveau's GSP and older blobs), from non-free-firmware, all redistributable unmodified.
+
+**Fonts, keymaps, input:** `fonts-dejavu-core` (egui ships its own fonts, this covers terminals and portals), `fonts-noto-core` only if slice 4 finds a tool that needs more scripts (42 MB installed), `xkb-data` with the layout picked in the launcher's settings and written to sway's `input * xkb_layout`, `libinput` for touchpads and touch screens.
+
+**NVIDIA laptops and desktops:** nouveau with NVK is the default and needs nothing extra: Turing and later boot their GSP firmware from `firmware-nvidia-graphics`, and wgpu gets Vulkan from NVK. Optimus laptops render on the Intel or AMD iGPU and that is fine for these apps. The proprietary stack is optional, as an overlay or a second image (slice 4), and only matters for CUDA in ngrind and inference-bench. Its licence terms are the ones in inference-bench `docs/design/bare-metal.md` section 2.4: the open kernel modules are MIT/GPLv2 and may be built in CI and shipped; the GSP firmware and driver user space may be redistributed unmodified for a kernel under an OSI licence, with the NVIDIA Driver License text travelling with the image (section 1.1(d)); the GeForce in a datacentre clause (2.8) does not apply to a user's own PC. Nothing NVIDIA ships is in the default image.
+
+## 3. Hardware the tools need
+
+| Tool | Hardware | How it reaches it | Needs in the image |
+|---|---|---|---|
+| printfarm | Marlin printers over USB; SD cards; cameras by HTTP snapshot | serialport, libudev; `udisksctl` for SD cards (`src/removable.rs`) | `cdc_acm`, `ch341`, `ftdi_sio`, `cp210x`; tty uaccess rule; `udisks2` |
+| antenna-toolbox | NanoVNA | serialport | `cdc_acm`; rule for 0483:5740 |
+| waveshark | RTL-SDR, HackRF, Airspy, LimeSDR, GPS; audio out | its own USB drivers over nusb, `liblimesuite` dlopened, ALSA | rules for each SDR; blacklist `dvb_usb_rtl28xxu`; PipeWire with the ALSA plugin; `limesuite` optional |
+| radio_tool | TYT, Baofeng, Radioddity, Yaesu, Ailunce radios over USB, cable or Bluetooth | nusb, serialport, btleplug | its rules; serial modules; bluez |
+| thermview | thermal image files | files only today | none; `uvcvideo` is cheap if a live thermal camera (InfiRay P2 Pro is UVC) comes later |
+| battery-control | BMSes and power stations over BLE or serial (RS485 adapters) | btleplug (bluez over dbus), tokio-serial | bluez, dbus, serial modules |
+| cycler | BMSes and chargers | nusb, serialport, dbus | serial modules, CH340 (1a86:7523) |
+| testbench | bench supplies, loads, NanoVNA, Hantek DSO5102P, Rigol, Siglent and Keysight over USBTMC | nusb, libudev, dbus | its Hantek rule; `usbtmc` rule; serial modules |
+| agentbench | microphone and speaker for speech; network | cpal (ALSA), rfd over the XDG portal; runs `git` | PipeWire, `git`, `xdg-desktop-portal` with a file chooser backend, NetworkManager |
+| coldbench | Jade (serial), Coldcard (hidraw), Trezor (libusb and hidraw) | serialport, hidapi, rusb | rules for each wallet |
+| inference-bench, ngrind | GPU | wgpu, CUDA optional | section 2 |
+| gcad, cambench, agentee, calcbench | none | | |
+
+**Stack:** systemd-udevd, dbus, bluez (`bluetoothd` and `btusb`), NetworkManager with wpa_supplicant (Wi-Fi from `nmtui` in a terminal now, a launcher page later), rfkill, PipeWire with wireplumber, pipewire-pulse and pipewire-alsa (cpal and waveshark speak ALSA, the plugin routes them to PipeWire), polkit, udisks2. Firmware for Wi-Fi, Bluetooth and audio: `firmware-iwlwifi`, `firmware-realtek`, `firmware-atheros`, `firmware-mediatek`, `firmware-sof-signed` (modern Intel laptop audio), `firmware-misc-nonfree`.
+
+**udev rules.** All use `TAG+="uaccess"`, so the user logged in on the seat gets the device with no group and no root.
+
+| Rule | Source | Devices |
+|---|---|---|
+| `60-librtlsdr0.rules` | Debian `librtlsdr0` | RTL-SDR dongles |
+| `60-libhackrf0.rules` | Debian `libhackrf0` | HackRF |
+| `60-libairspy0.rules` | Debian `libairspy0` | Airspy |
+| `64-limesuite.rules` | Debian `limesuite-udev` | LimeSDR |
+| `99-radio-tool.rules` | radio_tool `rust/udev/` (ships it) | 0483:df11, 15a2:0073, 045b:0025 |
+| `60-testbench-hantek.rules` | testbench `packaging/linux/` (ships it) | Hantek 049f:505a |
+| `70-bench-serial.rules` | written for the image | every USB tty (`SUBSYSTEM=="tty", SUBSYSTEMS=="usb"`): FTDI, CH340, CP210x, PL2303, cdc_acm, NanoVNA 0483:5740, Jade |
+| `70-bench-usbtmc.rules` | written for the image | `usbtmc*` (Rigol, Siglent, Keysight) |
+| `70-bench-wallets.rules` | written for the image | Jade 10c4:ea60, 1a86:55d4, 303a:4001; Trezor 534c:0001, 1209:53c0, 1209:53c1 (usb and hidraw); Coldcard d13e:cc10 (hidraw) |
+| `blacklist-rtl.conf` (modprobe) | written for the image | keeps `dvb_usb_rtl28xxu` off RTL-SDR dongles |
+
+waveshark, coldbench, cycler, printfarm and battery-control ship no rules today; slice 3 files an issue in each to ship its own, so the image only collects them.
+
+The serial ports need no group either: the uaccess tag covers them, and the session user is not in `dialout`.
+
+## 4. Base: decided by data
+
+Two candidates:
+
+- **(a)** inference-bench's appliance builder (`crates/appliance`, 1,300 lines: manifest, ELF resolver, module closure, cpio, UKI) and its Rust PID 1 (`crates/appliance-init`, 1,600 lines), extended with a compositor, dbus, bluez and udev.
+- **(b)** a minimal Debian 13: `mmdebstrap` from a package list, systemd as init, a read-only squashfs root, a dracut initrd and a UKI from `systemd-ukify`, the disk written by `systemd-repart`.
+
+| | (a) appliance and Rust init | (b) minimal Debian |
+|---|---|---|
+| Where root lives | the initramfs, unpacked into RAM | a squashfs on the stick, read on demand, with a tmpfs overlay for `/etc` and `/var` |
+| RAM used by the image | everything: about 2.5 to 3 GB unpacked (tools 1 GB, user space 0.9 GB, firmware and modules 0.6 GB, sources 0.35 GB) | only the pages in use; the launcher plus sway and Mesa is about 300 MB |
+| Works on a 4 GB laptop | no | yes |
+| Time before init runs | the firmware reads the whole 1.3 GB UKI from the stick first: about 45 s on USB 2 (30 MB/s), 13 s on a USB 3 stick (100 MB/s), plus zstd unpacking | the UKI is about 60 MB: under 1 s on USB 3, 2 s on USB 2 |
+| Init to launcher (estimate) | 0.3 s to init (measured in the appliance); then dbus, udev, seat, compositor | systemd with only the units listed in section 3: 3 to 6 s to the first launcher frame |
+| Libraries that are dlopened | missed by the `DT_NEEDED` resolver: Mesa DRI and Vulkan drivers and their ICD files, GBM backends, 32 SPA plugins and 44 PipeWire modules, 14 wireplumber modules, NSS modules, bluez and NetworkManager plugins. Each is a hand kept list | packages bring their own files |
+| Services | the Rust init would supervise udevd, dbus, bluetoothd, NetworkManager, wpa_supplicant, pipewire, wireplumber, polkitd, udisksd, seatd and sway, with their ordering, socket activation, dbus activation and user sessions: that is rewriting systemd and logind | systemd and logind do it; the image adds a few unit files |
+| Hardware coverage | whatever the manifest lists, by hand | Debian's kernel config, firmware packages and udev rules, kept current by Debian |
+| Security updates | rebuild with newer host files; no record of versions | `apt` versions are pinned in the build log; a rebuild picks up Debian security updates |
+| Update path | new image; tools update into the data partition either way | same |
+| Size of the download | about the same (same files, zstd either way) | about the same |
+| Work | the builder and init exist, but the desktop needs about the list above, plus a seat and logind replacement | an `mmdebstrap` package list, a dozen config files, repart definitions and a build script in bash; all of it is configuration of existing tools |
+
+**Recommendation: (b), a minimal Debian 13 with systemd, a squashfs root and a UKI.** (a) is right for a headless server that fits in RAM; a desktop with 1 GB of tools and Mesa does not fit that shape: it fails on 4 GB machines, it makes the firmware read the whole image before Linux starts, and its init would have to grow into systemd and logind. (b) is configuration, not code.
+
+Plain `live-boot` is not used: it boots from a filesystem image found by scanning drives and brings Debian's live config scripts, a default `user` with a known password and sudo. systemd's own pieces do the same job with less: the initrd finds the root by its GPT partition type (`systemd-gpt-auto-generator`), `systemd.volatile=overlay` puts a tmpfs over the read-only root, and `systemd-repart` grows the data partition.
+
+**Sharing with inference-bench.** (b) needs none of the appliance code, so nothing is copied. What carries over is the approach, not the crates: the UKI layout (ukify writes the same PE sections `pe.rs` writes), the QEMU check pattern of `qemu-tiny-whisper.sh` (OVMF, KVM, a console log line to wait on), and the layered settings idea. If a later slice needs the appliance builder after all (a tiny rescue initrd, say), it moves to its own small public repo with neutral crate names (`appliance`, `appliance-init`) and both projects take it as a git dependency pinned to a tag. Never a fork copy.
+
+### Estimated size
+
+| Part | Installed | In the squashfs (zstd) |
+|---|---|---|
+| Debian user space: systemd, udev, dbus, sway, greetd, seatd, Mesa, fonts, bluez, NetworkManager, PipeWire, polkit, udisks2, foot, SDR libraries (448 packages) | 772 MB | about 230 MB |
+| `git` and its dependencies (agentbench) | 144 MB | about 30 MB |
+| XDG portal with the GTK file chooser (agentbench file dialogs) | 204 MB | about 55 MB |
+| Kernel modules (Debian 6.12, all of them; slice 4 may trim) | 109 MB | about 100 MB (already xz compressed) |
+| Firmware (GPU, Wi-Fi, Bluetooth, audio, without NVIDIA) | 485 MB | about 110 MB |
+| Tools, unpacked | about 990 MB | about 404 MB (the tar.gz sizes are a fair guide) |
+| Source tarballs | 350 MB | 350 MB (already compressed) |
+| **Root squashfs** | | **about 1.28 GB** |
+| UKI (kernel 12 MB, dracut initrd) | | about 60 MB on the ESP |
+
+The raw image (ESP, root and a small data partition) is about 1.6 GB, and `bench-suite-usb-<tag>.img.zst` about 1.35 GB, under GitHub's 2 GiB asset limit with room for growth. A 4 GB stick is the minimum; 16 GB or more leaves space for tool updates and work. Slice 1 replaces these estimates with measured sizes.
+
+## 5. Disk layout
+
+A GPT disk image, written with `systemd-repart` from definitions in `usb/repart.d/` (no loop devices, no root on the build host):
+
+| # | Partition | Type and label | Size | Contents |
+|---|---|---|---|---|
+| 1 | ESP | FAT32, `BENCH_EFI` | 512 MB | `EFI/BOOT/BOOTX64.EFI` (systemd-boot) and `EFI/Linux/bench-suite-<tag>.efi` (the UKI) |
+| 2 | Root | `root-x86-64`, squashfs zstd, `BENCH_ROOT` | the squashfs plus 10% | the read-only system and the seeded tools |
+| 3 | Data | ext4, `BENCH_DATA` | 256 MB in the image, grown to fill the stick on first boot | everything the user changes |
+
+`BENCH_DATA` mounts at `/var/lib/bench`. `/home/bench` is a bind mount of `/var/lib/bench/home`, so the launcher's settings, its tools folder (`~/.local/share/bench-suite/tools`, where updates go), agentbench's projects and server data, `~/.agents/skills`, each tool's settings, downloads and caches all persist. NetworkManager connections and Bluetooth pairings are bind mounted from the data partition too. The rest of `/etc` and `/var` is a tmpfs over the read-only root. On first boot `systemd-repart` grows partition 3 to the end of the stick and `systemd-growfs` grows the ext4 inside it.
+
+**Seeded tools.** The tools in the image live under `/usr/lib/bench-suite/seed/<name>/` with a `VERSIONS` file. The launcher learns an image mode from `/etc/bench-suite/image.toml`: it merges the seed `VERSIONS` with the user's, and looks for each tool and its source in the user's tools folder first and the seed second. An update the user installs lands in the data partition and wins; removing it falls back to the seed. On the stick `system::linux_format` finds no polkit agent, so the launcher already picks the portable `tar.gz` and never tries `apt`. That is a small, tested change in `src/install.rs` and `src/source.rs` (slice 1).
+
+**Hybrid booting.** The image is a raw disk, so `dd`, Rufus in DD mode (it reads `.zst` images since 4.7) and balenaEtcher write it as is. Etcher's SDK reads gz, bz2, xz and zip but not zstd, so the release also carries an `.img.xz` if slice 5 finds Etcher still lacks zstd. Legacy BIOS is not in the plan by default: it needs a protective MBR with boot code, a BIOS boot partition and GRUB for i386-pc next to systemd-boot. Slice 2 measures what it costs and keeps it only if it is small; every PC sold since about 2012 boots UEFI from USB.
+
+## 6. Updates
+
+- **Tools.** When online, the launcher updates tools as it does on any Linux PC, into `~/.local/share/bench-suite/tools` on `BENCH_DATA`, keeping each new source tarball beside it. Nothing on the read-only root changes. The launcher itself updates the same way: its newer copy in the user's folder is preferred by the session start script over the seeded one.
+- **New stick images.** A `usb-image` job in `.github/workflows/release.yml` runs after `build` on a `v*` tag: it pins each tool to its newest release in `usb/tools.lock` (published beside the image), builds the image in a `debian:trixie` container, boots it in QEMU and takes a `screendump`, and uploads `bench-suite-usb-<tag>.img.zst` with `bench-suite-usb-<tag>.img.zst.sha256`. The launcher in image mode shows a notice when a newer stick image exists and links to the docs page. It never rewrites the stick it is running from.
+- **Moving to a new stick.** "Export my data" in the launcher writes `bench-data-<date>.tar.zst` of `/var/lib/bench` to a drive the user picks. On a new stick, the first boot offers "Import data" from any attached drive. Copying the `BENCH_DATA` partition with a disk tool also works, since the layout and the label stay the same.
+
+## 7. Security
+
+- No default passwords. User `bench` has a locked password and is logged in by greetd's `initial_session` on the local seat. Root is locked. There is no `sudo` and no `sshd`.
+- The session is not root. Devices come through `uaccess` on the active seat, not groups.
+- polkit allows the active local session to manage Wi-Fi (NetworkManager), Bluetooth and mount removable drives (udisks2), which are the defaults for an active session, and nothing else. Installing packages is not possible, which is fine: tools update into the user's folder.
+- The root filesystem is read-only squashfs; anything changed in `/etc` is gone at the next boot.
+- `BENCH_DATA` is not encrypted in the first slices. An optional LUKS passphrase on first boot is a later decision for the user: it protects a lost stick but adds a prompt to every boot.
+- Secure Boot signing is slice 6. Until then the docs say to turn Secure Boot off to boot the stick.
+
+## 8. Slices
+
+Filed in backlog with goal g1, each with a self-contained body.
+
+| # | Issue | Slice | Depends on | Check |
+|---|---|---|---|---|
+| 1 | #1655 | Image with the launcher and every tool, image mode in the launcher, boots to the launcher in QEMU, CI build | | QEMU `screendump` of the launcher and two tools in tabs, never the user's display; boot time and sizes recorded here |
+| 2 | #1656 | Persistence partition and the hybrid USB layout | #1655 | a setting and a file survive a reboot in QEMU; `BENCH_DATA` grows to fill a 16 GB disk |
+| 3 | #1657 | Hardware: udev rules, Bluetooth, serial, SDR, audio, Wi-Fi | #1656 | services up and rules verified in QEMU; real devices by a hand check list for the user |
+| 4 | #1658 | GPU coverage: Mesa, nouveau, NVIDIA optional | #1655 | virgl and llvmpipe paths screendumped in QEMU; hand check list for real GPUs |
+| 5 | #1659 | Release job, moving data to a new stick, the docs page on benchsuite.net | #1656, #1657, #1658 | a `workflow_dispatch` run makes the asset and its sha256; export and import tests; the page at 1280x800 and 390x844 |
+| 6 | #1660 | Secure Boot | #1659 | OVMF with Secure Boot keys boots the image and refuses a tampered UKI |
