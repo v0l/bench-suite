@@ -157,6 +157,8 @@ field() { grep -o "$2=[^ ]*" "$out/$1-report.txt" | cut -d= -f2; }
 settings_toggle() {
     local w=1280 h=800
     at() { click $(($1 * 32767 / w)) $(($2 * 32767 / h)); }
+    at 48 13
+    sleep 2
     at 1047 54
     sleep 2
     shot 10-settings-before

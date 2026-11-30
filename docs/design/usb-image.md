@@ -147,14 +147,14 @@ A GPT disk image, written with `systemd-repart` from definitions in `usb/repart.
 | # | Partition | Type and label | Size | Contents |
 |---|---|---|---|---|
 | 1 | ESP | FAT32, `BENCH_EFI` | 512 MB | `EFI/BOOT/BOOTX64.EFI` (systemd-boot) and `EFI/Linux/bench-suite-<tag>.efi` (the UKI) |
-| 2 | Root | `root-x86-64`, squashfs zstd, `BENCH_ROOT` | the squashfs plus 10% | the read-only system and the seeded tools |
+| 2 | Root A | `root-x86-64`, squashfs zstd, `BENCH_ROOT_A` | the squashfs, sized by `systemd-repart` | the read-only system and the seeded tools |
 | 3 | Data | ext4, `BENCH_DATA` | 256 MB in the image, grown to fill the stick on first boot | everything the user changes |
 
 `BENCH_DATA` mounts at `/var/lib/bench`. `/home/bench` is a bind mount of `/var/lib/bench/home`, so the launcher's settings, its tools folder (`~/.local/share/bench-suite/tools`, where updates go), agentbench's projects and server data, `~/.agents/skills`, each tool's settings, downloads and caches all persist. NetworkManager connections and Bluetooth pairings are bind mounted from the data partition too. The rest of `/etc` and `/var` is a tmpfs over the read-only root. On first boot `systemd-repart` grows partition 3 to the end of the stick and `systemd-growfs` grows the ext4 inside it.
 
 **Seeded tools.** The tools in the image live under `/usr/lib/bench-suite/seed/<name>/` with a `VERSIONS` file. The launcher learns an image mode from `/etc/bench-suite/image.toml`: it merges the seed `VERSIONS` with the user's, and looks for each tool and its source in the user's tools folder first and the seed second. An update the user installs lands in the data partition and wins; removing it falls back to the seed. On the stick `system::linux_format` finds no polkit agent, so the launcher already picks the portable `tar.gz` and never tries `apt`. That is a small, tested change in `src/install.rs` and `src/source.rs` (slice 1).
 
-**Hybrid booting.** The image is a raw disk, so `dd`, Rufus in DD mode (it reads `.zst` images since 4.7) and balenaEtcher write it as is. Etcher's SDK reads gz, bz2, xz and zip but not zstd, so the release also carries an `.img.xz` if slice 5 finds Etcher still lacks zstd. Legacy BIOS is not in the plan by default: it needs a protective MBR with boot code, a BIOS boot partition and GRUB for i386-pc next to systemd-boot. Slice 2 measures what it costs and keeps it only if it is small; every PC sold since about 2012 boots UEFI from USB.
+**Hybrid booting.** The image is a raw disk, so `dd`, Rufus in DD mode (it reads `.zst` images since 4.7) and balenaEtcher write it as is. Etcher's SDK reads gz, bz2, xz and zip but not zstd, so the release also carries an `.img.xz` if slice 5 finds Etcher still lacks zstd. Legacy BIOS is not supported: UEFI only. Slice 2 measured it. GRUB i386-pc is 3.6 MB of files (`grub-pc-bin`, 3.2 MB installed, plus `grub2-common`), small in size, but it needs a protective MBR with boot code, a 1 MB BIOS boot partition, a second bootloader whose config must follow every UKI name, and a kernel and initrd loaded from the ESP by GRUB instead of the UKI, so the same image would boot through two different paths and only one could be checked by the Secure Boot slice. Every PC sold since about 2012 boots UEFI from USB, so the image has no legacy path and the SeaBIOS check is not run. There is no root B: updates are tools into the data partition and new stick images (section 6), so a second root would be 976 MB of dead space.
 
 ## 6. Updates
 
@@ -183,6 +183,22 @@ Filed in backlog with goal g1, each with a self-contained body.
 | 4 | #1658 | GPU coverage: Mesa, nouveau, NVIDIA optional | #1655 | virgl and llvmpipe paths screendumped in QEMU; hand check list for real GPUs |
 | 5 | #1659 | Release job, moving data to a new stick, the docs page on benchsuite.net | #1656, #1657, #1658 | a `workflow_dispatch` run makes the asset and its sha256; export and import tests; the page at 1280x800 and 390x844 |
 | 6 | #1660 | Secure Boot | #1659 | OVMF with Secure Boot keys boots the image and refuses a tampered UKI |
+
+## 10. Slice 2, measured
+
+`usb/repart.d/` now writes three partitions and `usb/qemu-check.sh` writes the image to a 16 GB sparse file (`dd conv=sparse`), boots it twice under OVMF and checks the result from a `bench-report` line the image prints on the serial console (`usb/rootfs/usr/lib/bench-suite/report`).
+
+| Partition | Label | Size in the image | After first boot on 16 GB |
+|---|---|---|---|
+| 1 | `BENCH_EFI` (FAT32) | 512 MiB (536,870,912 B) | same |
+| 2 | `BENCH_ROOT_A` (squashfs zstd) | 976,703,488 B | same |
+| 3 | `BENCH_DATA` (ext4) | 256 MiB (268,435,456 B) | 15,665,225,728 B, filesystem 15,400,771,584 B |
+
+The raw image is 1,783,078,912 B with the GPU slice's packages. **First boot grow time:** `bench-grow-data.service` (`systemd-repart` growing partition 3) ran 0.4 to 0.7 s, and `systemd-growfs` 0.02 to 0.6 s; the grown partition fills 98.8% of the stick (15.67 of 17.18 GB, the rest is the ESP and root). The second boot grows nothing and reports the same sizes.
+
+Growing is done by a small unit, `bench-grow-data`, that runs `systemd-repart` against the disk holding `BENCH_DATA` with `usr/lib/bench-suite/repart.d/30-data.conf`, before `var-lib-bench.mount`, whose fstab line has `x-systemd.growfs`. `/home/bench`, NetworkManager's `system-connections` and `/var/lib/bluetooth` are bind mounts of folders on `BENCH_DATA`, made at build time and owned by `bench`.
+
+**Persistence check:** in the first boot the check opens the launcher settings, turns off "keep source with every install" and creates `~/persist-check` in a `foot` terminal, then powers the VM off over QMP. After the second boot the report must show the file present and `source.keep` stored as `0`, and the screendump `20-second-boot.png` is taken. The checks run in the `usb-image` CI job. The SeaBIOS check does not exist because legacy boot was dropped (section 5).
 
 ## 9. Slice 1, measured
 
