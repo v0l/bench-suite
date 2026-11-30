@@ -101,6 +101,7 @@ mod tests {
             "usb/rootfs/usr/lib/bench-suite/launch",
             "usb/rootfs/usr/lib/bench-suite/session",
             "usb/rootfs/usr/lib/bench-suite/focus-launcher",
+            "usb/rootfs/usr/lib/bench-suite/open-disks",
             "usb/vnc-shot.py",
         ];
         let mut not_executable = vec![];

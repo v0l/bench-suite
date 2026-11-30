@@ -47,7 +47,8 @@ fn number(props: &Props, key: &str) -> u64 {
 }
 
 fn bytes(v: &OwnedValue) -> String {
-    let raw: Vec<u8> = v.try_clone().ok().and_then(|v| Vec::<u8>::try_from(v).ok()).unwrap_or_default();
+    let raw: Vec<u8> =
+        v.try_clone().ok().and_then(|v| Vec::<u8>::try_from(v).ok()).unwrap_or_default();
     String::from_utf8_lossy(raw.split(|b| *b == 0).next().unwrap_or_default()).into_owned()
 }
 
@@ -58,7 +59,9 @@ fn byte_list(props: &Props, key: &str) -> Vec<String> {
         .and_then(|v| Vec::<Vec<u8>>::try_from(v).ok())
         .unwrap_or_default()
         .into_iter()
-        .map(|raw| String::from_utf8_lossy(raw.split(|b| *b == 0).next().unwrap_or_default()).into_owned())
+        .map(|raw| {
+            String::from_utf8_lossy(raw.split(|b| *b == 0).next().unwrap_or_default()).into_owned()
+        })
         .collect()
 }
 
@@ -99,12 +102,14 @@ pub fn blocks_from(objects: &Objects, mounts: &[probe::MountInfo]) -> Vec<Block>
         let model = drive
             .map(|d| format!("{} {}", text(d, "Vendor"), text(d, "Model")).trim().to_string())
             .unwrap_or_default();
-        let mounted = ifaces.get(FILESYSTEM).map(|f| byte_list(f, "MountPoints")).unwrap_or_default();
-        let mounted_ro = mounted
-            .first()
-            .is_some_and(|m| mounts.iter().rev().find(|x| &x.target == m).is_some_and(|x| x.read_only));
+        let mounted =
+            ifaces.get(FILESYSTEM).map(|f| byte_list(f, "MountPoints")).unwrap_or_default();
+        let mounted_ro = mounted.first().is_some_and(|m| {
+            mounts.iter().rev().find(|x| &x.target == m).is_some_and(|x| x.read_only)
+        });
         let unlocked = ifaces.get(ENCRYPTED).is_some_and(|e| path(e, "CleartextDevice") != "/");
         let device = props_device(block);
+        let dirty = (mounted.is_empty() || mounted_ro) && udev_dirty(number(block, "DeviceNumber"));
         out.push(Block {
             object,
             uuid: text(block, "IdUUID"),
@@ -117,7 +122,7 @@ pub fn blocks_from(objects: &Objects, mounts: &[probe::MountInfo]) -> Vec<Block>
             device,
             mounted,
             mounted_ro,
-            dirty: udev_dirty(number(block, "DeviceNumber")),
+            dirty,
             on_stick,
             unlocked,
         });
@@ -151,9 +156,7 @@ impl Udisks2 {
         let block = self.proxy(object, BLOCK)?;
         let items: Vec<ConfigItem> = block.get_property("Configuration").map_err(err)?;
         for item in items.into_iter().filter(|(kind, _)| kind == "fstab") {
-            block
-                .call_method("RemoveConfigurationItem", &(item, Self::quiet()))
-                .map_err(err)?;
+            block.call_method("RemoveConfigurationItem", &(item, Self::quiet())).map_err(err)?;
         }
         Ok(())
     }
@@ -178,13 +181,30 @@ impl Udisks for Udisks2 {
         ]);
         let b = self.proxy(&block.object, BLOCK)?;
         b.call_method("AddConfigurationItem", &(("fstab", entry), Self::quiet())).map_err(err)?;
+        let seen = |b: &Proxy<'_>| {
+            let items: Vec<ConfigItem> = b.get_property("Configuration").unwrap_or_default();
+            items.iter().any(|(kind, _)| kind == "fstab")
+        };
+        for _ in 0..30 {
+            if seen(&b) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
         let fs = self.proxy(&block.object, FILESYSTEM)?;
         let mounted: Result<String, _> = fs.call("Mount", &(Self::quiet(),));
-        if let Err(e) = mounted {
-            let _ = self.drop_fstab(&block.object);
-            return Err(err(e));
+        match mounted {
+            Ok(at) if at == spec.path => Ok(()),
+            Ok(at) => {
+                let _ = fs.call_method("Unmount", &(Self::quiet(),));
+                let _ = self.drop_fstab(&block.object);
+                Err(io::Error::other(format!("udisks mounted it at {at}, not {}", spec.path)))
+            }
+            Err(e) => {
+                let _ = self.drop_fstab(&block.object);
+                Err(err(e))
+            }
         }
-        Ok(())
     }
 
     fn unmount(&self, block: &Block) -> io::Result<()> {
@@ -195,8 +215,10 @@ impl Udisks for Udisks2 {
 
     fn unlock(&self, block: &Block, passphrase: &str) -> io::Result<()> {
         let enc = self.proxy(&block.object, ENCRYPTED)?;
-        let options: HashMap<&str, Value> =
-            HashMap::from([("auth.no_user_interaction", Value::from(true)), ("read-only", Value::from(true))]);
+        let options: HashMap<&str, Value> = HashMap::from([
+            ("auth.no_user_interaction", Value::from(true)),
+            ("read-only", Value::from(true)),
+        ]);
         let _: OwnedObjectPath = enc.call("Unlock", &(passphrase, options)).map_err(err)?;
         Ok(())
     }

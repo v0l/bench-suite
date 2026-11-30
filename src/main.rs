@@ -3,6 +3,7 @@
 mod agent;
 mod app;
 mod catalog;
+mod disks;
 mod docs;
 mod guides;
 mod image;

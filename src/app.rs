@@ -125,6 +125,7 @@ pub struct Hub {
     pub work: WorkChannel,
     pub agent: crate::agent::Page,
     pub reader: crate::docs::Reader,
+    pub disks: crate::disks::Disks,
 }
 
 impl Hub {
@@ -178,6 +179,7 @@ impl Hub {
             gpu,
             work: std::sync::mpsc::channel(),
             reader: crate::docs::Reader::default(),
+            disks: crate::disks::Disks::new(),
             agent: crate::agent::new(
                 &cc.egui_ctx,
                 cc.storage.and_then(|s| s.get_string(AGENT_OPEN_KEY)).is_some_and(|v| v == "1"),
@@ -415,6 +417,11 @@ impl Hub {
             .stderr(stderr);
         if let Some(dir) = working_dir(path.as_deref()) {
             cmd.current_dir(dir);
+        }
+        if crate::image::seed().is_some()
+            && let Some(dir) = crate::disks::tools_dir()
+        {
+            cmd.env(crate::disks::TOOLS_DIR_ENV, dir);
         }
         no_console(&mut cmd);
         let child = cmd.spawn().map_err(|e| format!("{title} would not start: {e}"))?;

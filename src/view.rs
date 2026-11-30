@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 enum Page {
     Tools,
     Agent,
+    Disks,
 }
 
 const PAGE: f32 = 20.0;
@@ -56,6 +57,17 @@ impl eframe::App for Hub {
         let ctx = ui.ctx().clone();
         self.reap(&ctx);
         self.agent.poll();
+        if let Some(said) = self.disks.poll(&ctx) {
+            self.status = Some(said);
+        }
+        if self.disks.available
+            && crate::disks::take_page_request(crate::disks::page_request().as_deref()).as_deref()
+                == Some("disks")
+        {
+            self.agent.open = false;
+            self.reader.open = None;
+            self.disks.open = true;
+        }
         self.dropped(&ctx);
         let mut acts = Vec::new();
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F))
@@ -81,6 +93,16 @@ impl eframe::App for Hub {
             }
             if self.agent.open {
                 self.agent.show(ui);
+                return;
+            }
+            if self.disks.open {
+                let mut disk_acts = Vec::new();
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    egui::Frame::NONE
+                        .inner_margin(egui::Margin::symmetric(PAGE as i8, 16))
+                        .show(ui, |ui| disk_acts = self.disks.show(ui));
+                });
+                self.disks.apply(&ctx, disk_acts);
                 return;
             }
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -148,7 +170,7 @@ impl Hub {
                     ui.add_space(8.0);
                 }
                 let room = (ui.available_width() - 16.0).min(240.0);
-                if room < 120.0 || self.agent.open {
+                if room < 120.0 || self.agent.open || self.disks.open {
                     return;
                 }
                 ui.scope(|ui| {
@@ -186,7 +208,7 @@ impl Hub {
                 }
             });
         });
-        if !self.agent.open {
+        if !self.agent.open && !self.disks.open {
             ui.add_space(6.0);
             let r = egui_bench::form::field(ui, &mut self.search, "search tools");
             let id = r.id;
@@ -198,18 +220,29 @@ impl Hub {
     }
 
     fn page_tabs(&mut self, ui: &mut Ui) {
-        let mut page = if self.agent.open { Page::Agent } else { Page::Tools };
+        let mut page = if self.agent.open {
+            Page::Agent
+        } else if self.disks.open {
+            Page::Disks
+        } else {
+            Page::Tools
+        };
         let before = page;
         let agent = match (self.agent.needs_you(), self.agent.chat.busy()) {
             (true, _) => "agent needs you",
             (false, true) => "agent working",
             (false, false) => "agent",
         };
-        segments(ui, &mut page, &[(Page::Tools, "tools", None), (Page::Agent, agent, None)]);
+        let mut pages = vec![(Page::Tools, "tools", None), (Page::Agent, agent, None)];
+        if self.disks.available {
+            pages.push((Page::Disks, "disks", None));
+        }
+        segments(ui, &mut page, &pages);
         if page != before {
             self.reader.open = None;
         }
         self.agent.open = page == Page::Agent;
+        self.disks.open = page == Page::Disks;
     }
 
     fn suite_banner_wanted(&self) -> bool {
@@ -1107,6 +1140,7 @@ mod tests {
             work: std::sync::mpsc::channel(),
             agent: crate::agent::new(&ctx, false),
             reader: crate::docs::Reader::default(),
+            disks: crate::disks::Disks::default(),
         }
     }
 

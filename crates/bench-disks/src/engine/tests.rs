@@ -121,10 +121,7 @@ fn a_mounted_disk_is_remembered_read_only_and_comes_back_by_uuid_on_another_devi
     let rig = Rig::new(vec![fs("e1", "PHOTOS", "ext4", "vdb"), fs("x1", "", "exfat", "vdc")]);
     let path = rig.engine().mount("e1", None).unwrap();
     assert_eq!(path, "/media/bench/photos_e1");
-    assert_eq!(
-        rig.calls(),
-        vec!["mount e1 /media/bench/photos_e1 ro,nosuid,nodev,noauto,nofail"]
-    );
+    assert_eq!(rig.calls(), vec!["mount e1 /media/bench/photos_e1 ro,nosuid,nodev,noauto,nofail"]);
     let disk = rig.engine().registry.get("e1").cloned().unwrap();
     assert!(disk.auto && !disk.writable);
     assert_eq!(disk.last_seen, today());
@@ -161,7 +158,10 @@ fn a_dirty_disk_mounts_read_only_without_replaying_its_journal_and_says_why() {
     let rig = Rig::new(vec![b]);
     rig.engine().set_writable("e1", true).unwrap();
     rig.engine().scan().unwrap();
-    assert_eq!(rig.calls(), vec!["mount e1 /media/bench/win_e1 ro,noload,nosuid,nodev,noauto,nofail"]);
+    assert_eq!(
+        rig.calls(),
+        vec!["mount e1 /media/bench/win_e1 ro,noload,nosuid,nodev,noauto,nofail"]
+    );
     let rows = rig.engine().rows().unwrap();
     assert_eq!(
         rows[0].state(),
@@ -317,7 +317,10 @@ fn changing_the_path_of_a_mounted_disk_moves_the_mount() {
     let rig = Rig::new(vec![fs("a1", "DATA", "ext4", "vdb")]);
     rig.engine().mount("a1", None).unwrap();
     rig.calls();
-    assert_eq!(rig.engine().set_path("a1", "/media/bench/archive").unwrap(), "/media/bench/archive");
+    assert_eq!(
+        rig.engine().set_path("a1", "/media/bench/archive").unwrap(),
+        "/media/bench/archive"
+    );
     assert_eq!(
         rig.calls(),
         vec!["unmount a1", "mount a1 /media/bench/archive ro,nosuid,nodev,noauto,nofail"]

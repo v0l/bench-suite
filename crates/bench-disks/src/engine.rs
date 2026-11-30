@@ -96,7 +96,7 @@ pub fn note_for(b: &Block) -> Option<String> {
         ("crypto", t) => Some(format!("{t} encryption, not supported yet")),
         ("filesystem", t) if !SUPPORTED.contains(&t) => Some(format!("{t}, not supported yet")),
         ("filesystem", _) => None,
-        (_, t) if t.is_empty() => Some("no filesystem this can read".into()),
+        (_, "") => Some("no filesystem this can read".into()),
         (_, t) => Some(format!("{t}, not supported yet")),
     }
 }
@@ -147,9 +147,7 @@ impl Engine {
             .filter(|b| b.uuid != uuid)
             .flat_map(|b| b.mounted.iter().cloned())
             .collect();
-        used.extend(
-            self.registry.disks.iter().filter(|d| d.uuid != uuid).map(|d| d.path.clone()),
-        );
+        used.extend(self.registry.disks.iter().filter(|d| d.uuid != uuid).map(|d| d.path.clone()));
         used
     }
 
@@ -159,10 +157,7 @@ impl Engine {
         if !busy(wanted) {
             return wanted.to_string();
         }
-        (2..)
-            .map(|n| format!("{wanted}-{n}"))
-            .find(|p| !busy(p))
-            .expect("an unused suffix")
+        (2..).map(|n| format!("{wanted}-{n}")).find(|p| !busy(p)).expect("an unused suffix")
     }
 
     fn find(&self, uuid: &str) -> Result<Block, EngineError> {
@@ -213,7 +208,10 @@ impl Engine {
                 entry.last_seen = today();
                 changed = true;
             }
-            if !disk.auto || !b.mounted.is_empty() || note_for(b).is_some() || b.usage != "filesystem"
+            if !disk.auto
+                || !b.mounted.is_empty()
+                || note_for(b).is_some()
+                || b.usage != "filesystem"
             {
                 continue;
             }
@@ -475,7 +473,8 @@ fn lock_file(registry: &Path) -> io::Result<File> {
         .unwrap_or_else(|_| registry.to_path_buf());
     let dir = target.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(dir)?;
-    let f = File::options().create(true).truncate(false).write(true).open(dir.join(".disks.lock"))?;
+    let f =
+        File::options().create(true).truncate(false).write(true).open(dir.join(".disks.lock"))?;
     f.lock()?;
     Ok(f)
 }

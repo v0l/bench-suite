@@ -166,7 +166,11 @@ mod tests {
     use std::io::Cursor;
     use std::process::Command;
 
-    fn mkfs(tool: &str, args: &[&str], size: u64) -> Option<(tempfile::TempDir, std::path::PathBuf)> {
+    fn mkfs(
+        tool: &str,
+        args: &[&str],
+        size: u64,
+    ) -> Option<(tempfile::TempDir, std::path::PathBuf)> {
         let dir = tempfile::tempdir().unwrap();
         let img = dir.path().join("fs.img");
         std::fs::File::create(&img).unwrap().set_len(size).unwrap();
