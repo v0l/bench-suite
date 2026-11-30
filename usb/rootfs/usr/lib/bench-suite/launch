@@ -1,0 +1,5 @@
+#!/bin/sh
+exe=/usr/lib/bench-suite/seed/bench-suite/bench-suite
+updated="$HOME/.local/share/bench-suite/tools/bench-suite/bench-suite"
+[ -x "$updated" ] && exe=$updated
+exec systemd-cat --identifier=bench-suite "$exe"

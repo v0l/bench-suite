@@ -4,9 +4,13 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
 
 jobs:
   test:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -21,3 +25,49 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+
+  usb-launcher:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: usb-launcher
+          path: target/release/bench-suite
+
+  usb-image:
+    needs: usb-launcher
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: usb-launcher
+          path: launcher
+      - name: tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends mmdebstrap systemd-ukify systemd-repart \
+            systemd-boot-efi squashfs-tools dosfstools mtools curl ca-certificates zstd \
+            qemu-system-x86 ovmf bc
+      - run: usb/build.sh --launcher launcher/bench-suite --out usb-out
+      - run: usb/qemu-check.sh usb-out/bench-suite-usb.img usb-out/check
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: usb-image-check
+          path: |
+            usb-out/check/*.png
+            usb-out/check/serial.log
+            usb-out/check/boot-time.txt
+            usb-out/build.log
+            usb-out/sizes.txt
+            usb-out/packages.txt
+            usb-out/VERSIONS

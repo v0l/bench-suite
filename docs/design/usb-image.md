@@ -2,7 +2,7 @@
 
 The plan behind #1648: a USB stick image that boots any x86-64 PC straight into the bench-suite launcher, with every bench tool installed and its source tarball beside it, so it works with no network and no install. Settings and work persist on the stick. arm64 is a later question.
 
-This is slice 0, the plan. Nothing here is built yet. Sizes come from the real release assets (`gh release view --json assets`, 30 Nov 2026), from the copies the launcher installed on this desktop, and from Debian 13 package metadata (`apt-cache show`, installed size and `.deb` size). Boot times are estimates until slice 1 measures them.
+This is slice 0, the plan. Sizes come from the real release assets (`gh release view --json assets`, 30 Nov 2026), from the copies the launcher installed on this desktop, and from Debian 13 package metadata (`apt-cache show`, installed size and `.deb` size). Slice 1 has since built the image: its measured sizes and boot time are in section 9.
 
 ## 1. What is on the stick
 
@@ -183,3 +183,54 @@ Filed in backlog with goal g1, each with a self-contained body.
 | 4 | #1658 | GPU coverage: Mesa, nouveau, NVIDIA optional | #1655 | virgl and llvmpipe paths screendumped in QEMU; hand check list for real GPUs |
 | 5 | #1659 | Release job, moving data to a new stick, the docs page on benchsuite.net | #1656, #1657, #1658 | a `workflow_dispatch` run makes the asset and its sha256; export and import tests; the page at 1280x800 and 390x844 |
 | 6 | #1660 | Secure Boot | #1659 | OVMF with Secure Boot keys boots the image and refuses a tampered UKI |
+
+## 9. Slice 1, measured
+
+Built on 30 Nov 2026 from `usb/tools.lock` (every tool at its newest release, cambench skipped as it has no release) with `usb/build.sh` in a `debian:trixie` container, and booted by `usb/qemu-check.sh` (OVMF, KVM, `virtio-vga`, 4 GB RAM, 4 vCPUs, no network). The `usb-image` job in `.github/workflows/ci.yml` runs the same two scripts on `workflow_dispatch` and every Monday, and uploads the screendumps, the serial log and the build log.
+
+**How to build and check:**
+
+```
+docker run --rm --privileged --device /dev/kvm -v "$PWD":/src -w /src debian:trixie bash -c '
+  apt-get update && apt-get install -y --no-install-recommends mmdebstrap systemd-ukify systemd-repart \
+    systemd-boot-efi squashfs-tools dosfstools mtools curl ca-certificates zstd qemu-system-x86 ovmf bc
+  usb/build.sh --out /tmp/usb && usb/qemu-check.sh /tmp/usb/bench-suite-usb.img /tmp/usb/check'
+```
+
+`--launcher target/release/bench-suite` puts a local launcher build in the image instead of the pinned release (the image mode lands in the launcher after v0.9.1, so until the next release the check needs it). `usb/pin.sh` refreshes the lock file.
+
+**Sizes:**
+
+| Part | Size |
+|---|---|
+| Root file tree before compression (250 Debian packages, kernel modules 108 MB, the seed) | 1,954 MB |
+| Seed: 15 tools unpacked and their source tarballs | 1,318 MB |
+| Root squashfs (zstd) | 851 MB |
+| UKI (Debian 6.12 kernel and the dracut initrd) | 50 MB |
+| ESP (fixed size) | 512 MB |
+| Raw image (ESP and root, no data partition yet) | 1,430 MB |
+| Raw image, `zstd -19 --long=27` | 932 MB |
+
+The root squashfs is 851 MB against the 1.28 GB estimate in section 4 because there is no firmware, Bluetooth, NetworkManager, PipeWire, portal or `git` yet; those come with slices 3 and 4. Most of the ESP is empty and slice 2 can shrink it.
+
+**Boot time:** the launcher writes `bench-suite: first frame <uptime>s after kernel start` to the journal on its first frame in image mode, and journald forwards it to the serial console. Over six boots it was 6.2 to 8.2 s (systemd says kernel 1.5 to 1.9 s, initrd 1.4 to 1.5 s, user space 1.2 to 1.8 s; the rest is greetd, sway and the launcher on llvmpipe). From QEMU start, including OVMF and systemd-boot, it was 9 to 12 s.
+
+**What the screendumps show** (`docs/design/usb-image/`):
+
+- `01-launcher.png`: the launcher full screen as the first sway tab, 15 of 16 tools installed from the seed with their versions, cambench offered for install. The update check fails with no network, as expected.
+- `02-calcbench.png`: calcbench started from its launch button, in a second tab.
+- `03-gcad.png`: gcad started from the launcher, in a third tab, with its first run help.
+- `04-launcher-with-tabs.png`: back on the launcher with Super+1, gcad and calcbench marked running, the tooltip naming `/usr/lib/bench-suite/seed/gcad/gcad`.
+
+The check fails when the first frame line does not show within the timeout, or when two screendumps are identical (a launch that changed nothing).
+
+**Notes from the build:**
+
+- greetd in Debian runs on VT 7 (its unit conflicts with `getty@tty7`); with `vt = 1` it raced `getty@tty1` and one boot in three stopped at a black screen. The image uses VT 7 and masks `getty@tty1`.
+- Files copied from the repo into the root must be owned by root: a plain `cp -a` from a user checkout made `/etc` writable by `bench`.
+- The launcher in image mode reads `seed` from `/etc/bench-suite/image.toml`. Seeded tools are not treated as system installs even though they sit under `/usr`, so the launcher updates them into `~/.local/share/bench-suite/tools`, and an update of the launcher itself goes there too; `/usr/lib/bench-suite/launch` starts that copy when it exists.
+
+![launcher](usb-image/01-launcher.png)
+![calcbench](usb-image/02-calcbench.png)
+![gcad](usb-image/03-gcad.png)
+![launcher with tabs](usb-image/04-launcher-with-tabs.png)

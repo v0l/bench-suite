@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# Builds the bench suite USB image: a GPT disk with an ESP (systemd-boot and a UKI) and a
+# read-only zstd squashfs root holding Debian 13, sway, greetd and every tool in tools.lock.
+# Runs as root in a debian:trixie container (see .github/workflows/ci.yml).
+#
+#   usb/build.sh [--launcher PATH] [--out DIR]
+#
+# --launcher puts a locally built bench-suite in the image instead of the pinned release.
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+out=${OUT:-$here/../target/usb}
+launcher=""
+while [ $# -gt 0 ]; do
+    case $1 in
+        --launcher) launcher=$(realpath "$2"); shift 2 ;;
+        --out) out=$2; shift 2 ;;
+        *) echo "unknown argument $1" >&2; exit 2 ;;
+    esac
+done
+mkdir -p "$out"
+out=$(realpath "$out")
+work=${WORK:-$out/work}
+cache=${CACHE:-$out/cache}
+log=$out/build.log
+seed_dir=usr/lib/bench-suite/seed
+
+exec > >(tee "$log") 2>&1
+say() { printf '[%(%H:%M:%S)T] %s\n' -1 "$*"; }
+
+[ "$(id -u)" = 0 ] || { echo "run as root, in a debian:trixie container" >&2; exit 1; }
+
+suite_tag=$(awk '$1 == "bench-suite" { print $3 }' "$here/tools.lock")
+rm -rf "$work"
+mkdir -p "$work" "$cache"
+root=$work/rootfs
+esp=$work/esp
+
+packages=$(grep -v '^#' "$here/packages" | grep -v '^$' | paste -sd, -)
+say "mmdebstrap trixie"
+mmdebstrap --variant=minbase --mode=root --components=main \
+    --include="$packages" \
+    --setup-hook='mkdir -p "$1/etc/dracut.conf.d"' \
+    --setup-hook="cp $here/rootfs/etc/dracut.conf.d/10-bench.conf \"\$1/etc/dracut.conf.d/\"" \
+    --customize-hook='chroot "$1" dpkg-query -W -f="\${Package} \${Version}\n" > "$1/usr/share/doc/packages.txt"' \
+    trixie "$root" http://deb.debian.org/debian
+cp "$root/usr/share/doc/packages.txt" "$out/packages.txt"
+
+fetch() {
+    local url=$1 sum=$2 dest=$cache/$2
+    if [ ! -f "$dest" ]; then
+        curl -fsSL --retry 3 -o "$dest.part" "$url"
+        mv "$dest.part" "$dest"
+    fi
+    local got
+    got=$(sha256sum "$dest" | cut -d' ' -f1)
+    if [ "$got" != "$sum" ]; then
+        rm -f "$dest"
+        echo "$url: sha256 $got, want $sum" >&2
+        exit 1
+    fi
+    printf '%s' "$dest"
+}
+
+seed=$root/$seed_dir
+mkdir -p "$seed" "$root/usr/local/bin"
+: >"$seed/VERSIONS"
+grep -v '^#' "$here/tools.lock" | grep -v '^$' | while read -r name repo tag bin cli asset sum source src_sum; do
+    if [ "$tag" = "-" ]; then
+        say "skip $name: no release yet"
+        continue
+    fi
+    say "seed $name $tag"
+    home=$seed/$name
+    mkdir -p "$home/source"
+    file=$(fetch "https://github.com/$repo/releases/download/$tag/$asset" "$sum")
+    case $asset in
+        *.tar.gz)
+            staging=$work/unpack-$name
+            rm -rf "$staging"
+            mkdir -p "$staging"
+            tar -xzf "$file" -C "$staging"
+            main=$(find "$staging" -type f -name "$bin" | head -n1)
+            [ -n "$main" ] || { echo "$bin is not in $asset" >&2; exit 1; }
+            cp -r --no-preserve=ownership "$(dirname "$main")/." "$home/"
+            rm -rf "$staging"
+            ;;
+        *)
+            install -m 0755 "$file" "$home/$bin"
+            ;;
+    esac
+    if [ "$name" = bench-suite ] && [ -n "$launcher" ]; then
+        say "bench-suite: using $launcher"
+        install -m 0755 "$launcher" "$home/$bin"
+    fi
+    chmod 0755 "$home/$bin"
+
+    if [ "$source" = archive ]; then
+        src=$(fetch "https://github.com/$repo/archive/refs/tags/$tag.tar.gz" "$src_sum")
+        from=archive
+    else
+        src=$(fetch "https://github.com/$repo/releases/download/$tag/$source" "$src_sum")
+        from=release
+    fi
+    kept=$name-$tag.tar.gz
+    cp "$src" "$home/source/$kept"
+    printf '%s' "$from" >"$home/source/$kept.from"
+    printf '%s  %s\n' "$src_sum" "$kept" >"$home/source/SHA256SUMS"
+
+    printf '%s %s\n' "$name" "${tag#v}" >>"$seed/VERSIONS"
+    if [ "$cli" != "-" ]; then
+        [ -x "$home/$cli" ] || { echo "$name: no $cli in the release" >&2; exit 1; }
+        ln -sf "/$seed_dir/$name/$cli" "$root/usr/local/bin/$cli"
+    fi
+done
+cp "$seed/VERSIONS" "$out/VERSIONS"
+
+say "configure"
+cp -r --no-preserve=ownership "$here/rootfs/." "$root/"
+chown -R root:root "$root/etc" "$root/usr/lib/bench-suite"
+chmod 0755 "$root/usr/lib/bench-suite/launch" "$root/usr/lib/bench-suite/session"
+chroot "$root" useradd --create-home --shell /bin/bash --comment "bench suite" bench
+chroot "$root" passwd --lock bench
+chroot "$root" passwd --lock root
+chroot "$root" systemctl enable greetd.service
+chroot "$root" systemctl set-default graphical.target
+chroot "$root" systemctl mask seatd.service getty@tty1.service 2>/dev/null || true
+echo bench >"$root/etc/hostname"
+: >"$root/etc/machine-id"
+printf '%s\n' "version = \"$suite_tag\"" >>"$root/etc/bench-suite/image.toml"
+for forbidden in sudo openssh-server; do
+    if chroot "$root" dpkg -s "$forbidden" >/dev/null 2>&1; then
+        echo "$forbidden must not be in the image" >&2
+        exit 1
+    fi
+done
+
+say "initrd"
+kver=$(basename "$(find "$root/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d | sort | tail -n1)")
+chroot "$root" dracut --force --no-hostonly --kver "$kver" /tmp/initrd.img
+mv "$root/tmp/initrd.img" "$work/initrd.img"
+cp "$root/boot/vmlinuz-$kver" "$work/vmlinuz"
+rm -rf "${root:?}/boot"/* "$root/var/cache/apt"/*.bin "$root/var/lib/apt/lists"/*
+
+say "uki"
+mkdir -p "$esp/EFI/BOOT" "$esp/EFI/Linux" "$esp/loader"
+cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi "$esp/EFI/BOOT/BOOTX64.EFI"
+printf 'timeout 0\nconsole-mode keep\n' >"$esp/loader/loader.conf"
+cmdline="ro rootfstype=squashfs systemd.volatile=overlay console=tty1 console=ttyS0 quiet loglevel=3 systemd.show_status=error"
+ukify build \
+    --linux="$work/vmlinuz" \
+    --initrd="$work/initrd.img" \
+    --cmdline="$cmdline" \
+    --os-release="@$root/usr/lib/os-release" \
+    --uname="$kver" \
+    --output="$esp/EFI/Linux/bench-suite-$suite_tag.efi"
+
+say "disk"
+rm -f "$out/bench-suite-usb.img"
+systemd-repart --empty=create --size=auto --offline=yes --dry-run=no \
+    --definitions="$here/repart.d" --root="$work" \
+    "$out/bench-suite-usb.img"
+
+say "sizes"
+{
+    printf 'uki %s\n' "$(stat -c %s "$esp/EFI/Linux/bench-suite-$suite_tag.efi")"
+    printf 'rootfs %s\n' "$(du -sb "$root" | cut -f1)"
+    printf 'seed %s\n' "$(du -sb "$seed" | cut -f1)"
+    printf 'image %s\n' "$(stat -c %s "$out/bench-suite-usb.img")"
+} | tee "$out/sizes.txt"
+say "done: $out/bench-suite-usb.img"
