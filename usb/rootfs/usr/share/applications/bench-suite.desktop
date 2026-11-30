@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Bench Suite
+Comment=Install, update and start the bench tools
+Exec=/usr/lib/bench-suite/focus-launcher
+Icon=bench-suite
+Terminal=false
+Categories=Utility;

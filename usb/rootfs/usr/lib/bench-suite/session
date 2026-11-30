@@ -3,6 +3,6 @@ for _ in $(seq 1 100); do
     [ -e /dev/dri/renderD128 ] && break
     sleep 0.1
 done
-echo "bench-suite session: starting sway" | systemd-cat --identifier=bench-session
-systemd-cat --identifier=sway sway --config /etc/bench-suite/sway.conf
-echo "bench-suite session: sway exited with $?" | systemd-cat --identifier=bench-session
+echo "bench-suite session: starting labwc" | systemd-cat --identifier=bench-session
+systemd-cat --identifier=labwc labwc --config-dir /etc/bench-suite/labwc
+echo "bench-suite session: labwc exited with $?" | systemd-cat --identifier=bench-session

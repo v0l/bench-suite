@@ -1,0 +1,54 @@
+{
+    "layer": "top",
+    "position": "bottom",
+    "height": 36,
+    "spacing": 0,
+    "modules-left": ["image#suite", "custom/suite", "wlr/taskbar"],
+    "modules-center": [],
+    "modules-right": ["network", "clock", "custom/power"],
+    "image#suite": {
+        "path": "/usr/share/icons/hicolor/scalable/apps/bench-suite.svg",
+        "size": 22,
+        "tooltip": false,
+        "on-click": "/usr/lib/bench-suite/focus-launcher"
+    },
+    "custom/suite": {
+        "format": "Bench Suite",
+        "tooltip": false,
+        "on-click": "/usr/lib/bench-suite/focus-launcher"
+    },
+    "wlr/taskbar": {
+        "format": "{icon} {name}",
+        "icon-size": 20,
+        "icon-theme": "hicolor",
+        "tooltip-format": "{title}",
+        "on-click": "activate",
+        "on-click-middle": "close",
+        "on-click-right": "minimize-raise",
+        "ignore-list": ["bench-suite"],
+        "rewrite": {
+            " Foot": " Terminal"
+        }
+    },
+    "network": {
+        "format-wifi": "Wi-Fi {essid}",
+        "format-ethernet": "Wired",
+        "format-linked": "Wired, no address",
+        "format-disconnected": "Offline",
+        "tooltip-format": "{ifname} {ipaddr}"
+    },
+    "clock": {
+        "format": "{:%H:%M}",
+        "tooltip-format": "{:%A %d %B %Y}"
+    },
+    "custom/power": {
+        "format": "Power",
+        "tooltip": false,
+        "menu": "on-click",
+        "menu-file": "/etc/bench-suite/waybar/power.xml",
+        "menu-actions": {
+            "restart": "systemctl reboot",
+            "poweroff": "systemctl poweroff"
+        }
+    }
+}
