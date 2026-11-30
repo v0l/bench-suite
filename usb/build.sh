@@ -118,11 +118,12 @@ cp "$seed/VERSIONS" "$out/VERSIONS"
 say "configure"
 cp -r --no-preserve=ownership "$here/rootfs/." "$root/"
 chown -R root:root "$root/etc" "$root/usr/lib/bench-suite" "$root/usr/share/bench-suite"
-chmod 0755 "$root/usr/lib/bench-suite/launch" "$root/usr/lib/bench-suite/session"
+chmod 0755 "$root/usr/lib/bench-suite/launch" "$root/usr/lib/bench-suite/session" \
+    "$root/usr/lib/bench-suite/grow-data" "$root/usr/lib/bench-suite/report"
 chroot "$root" useradd --create-home --shell /bin/bash --comment "bench suite" bench
 chroot "$root" passwd --lock bench
 chroot "$root" passwd --lock root
-chroot "$root" systemctl enable greetd.service
+chroot "$root" systemctl enable greetd.service bench-grow-data.service bench-report.service
 chroot "$root" systemctl set-default graphical.target
 chroot "$root" systemctl mask seatd.service getty@tty1.service 2>/dev/null || true
 echo bench >"$root/etc/hostname"
@@ -155,6 +156,14 @@ ukify build \
     --uname="$kver" \
     --output="$esp/EFI/Linux/bench-suite-$suite_tag.efi"
 
+say "data"
+bench_uid=$(chroot "$root" id -u bench)
+bench_gid=$(chroot "$root" id -g bench)
+mkdir -p "$work/data/home" "$work/data/NetworkManager" "$work/data/bluetooth"
+cp -a "$root/home/bench/." "$work/data/home/"
+chown -R "$bench_uid:$bench_gid" "$work/data/home"
+chmod 0700 "$work/data/NetworkManager" "$work/data/bluetooth"
+
 say "disk"
 rm -f "$out/bench-suite-usb.img"
 systemd-repart --empty=create --size=auto --offline=yes --dry-run=no \
@@ -167,5 +176,6 @@ say "sizes"
     printf 'rootfs %s\n' "$(du -sb "$root" | cut -f1)"
     printf 'seed %s\n' "$(du -sb "$seed" | cut -f1)"
     printf 'image %s\n' "$(stat -c %s "$out/bench-suite-usb.img")"
+    sfdisk -l "$out/bench-suite-usb.img" | grep '^'"$out"'/bench-suite-usb.img[0-9]' | awk '{ print "partition", $1, $4 * 512 }'
 } | tee "$out/sizes.txt"
 say "done: $out/bench-suite-usb.img"

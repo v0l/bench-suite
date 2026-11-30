@@ -1,0 +1,11 @@
+[Unit]
+Description=Print the data partition state to the console
+After=var-lib-bench.mount home-bench.mount multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/bench-suite/report
+SyslogIdentifier=bench-report
+
+[Install]
+WantedBy=multi-user.target
