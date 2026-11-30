@@ -2,7 +2,7 @@
 
 The plan behind #1648: a USB stick image that boots any x86-64 PC straight into the bench-suite launcher, with every bench tool installed and its source tarball beside it, so it works with no network and no install. Settings and work persist on the stick. arm64 is a later question.
 
-This is slice 0, the plan. Sizes come from the real release assets (`gh release view --json assets`, 30 Nov 2026), from the copies the launcher installed on this desktop, and from Debian 13 package metadata (`apt-cache show`, installed size and `.deb` size). Slice 1 has since built the image: its measured sizes and boot time are in section 9.
+This is slice 0, the plan. Sizes come from the real release assets (`gh release view --json assets`, 30 Nov 2026), from the copies the launcher installed on this desktop, and from Debian 13 package metadata (`apt-cache show`, installed size and `.deb` size). Slice 1 has since built the image: its measured sizes and boot time are in section 10.
 
 ## 1. What is on the stick
 
@@ -44,19 +44,30 @@ Notes:
 
 The apps are egui on wgpu (Vulkan first, GL as the fallback; calcbench and ngrind also build glow) with eframe's `wayland` and `x11` features.
 
-**Compositor: sway, as a kiosk.** Started by greetd's `initial_session` as user `bench`, with a short config: `workspace_layout tabbed`, no bar, no gaps, `exec bench-suite`, the launcher is the first tab, and every tool it starts opens as another full screen tab. The tab strip is the window switcher, so a mouse user can click back to the launcher, and Super+Tab, Super+1..9 and Super+Q (close) are bound for the keyboard. A Super+Enter binding opens `foot` for the CLIs.
+**Compositor: labwc, a stacking desktop.** Started by greetd's `initial_session` as user `bench` with `labwc --config-dir /etc/bench-suite/labwc`. It looks and behaves like the Windows or GNOME desktop most people already know, so the stick works with the mouse alone:
+
+- Every window has a title bar with minimise, maximise and close buttons (`rc.xml`, `<titlebar><layout>icon:iconify,max,close</layout>`). Right clicking the title bar gives the usual window menu.
+- A window rule maximises every normal window when it first opens (`<windowRule identifier="*" type="normal">`), and foot too, so tools still fill the screen as they did under sway, but they can be made smaller or dragged.
+- Alt+Tab and Alt+Shift+Tab cycle windows with an on screen list of their titles. Alt+F4 and Super+Q close, Super+Enter opens a terminal, Super+D brings back the launcher.
+- Right clicking the empty desktop opens a menu: Bench Suite, Terminal, Restart, Power off. Restart and Power off run `systemctl reboot` and `systemctl poweroff`, which logind allows for the user on the active seat through polkit, with no root and no sudo.
+- The theme (`themerc-override`) uses the egui_bench palette: CHASSIS `#17191d` and PANEL `#21242a` title bars, VALUE `#d5dbe3` text, READOUT `#f5a63b` for highlights and the window switcher, FAULT `#e26d5a` for the close button. `swaybg` paints the desktop in CHASSIS.
+
+**Taskbar: waybar.** Along the bottom (`/etc/bench-suite/waybar/`), 36 px high. On the left, a pinned **Bench Suite** button with the launcher icon, then one button per running tool with its icon and name from the tool's desktop entry (`wlr/taskbar`, through wlr foreign toplevel management, which labwc provides). Clicking a tool's button brings it to the front, middle click closes it, right click minimises it. On the right, the network state, a clock and a **Power** button with Restart and Power off. The Bench Suite button runs `/usr/lib/bench-suite/focus-launcher`, which focuses the launcher window with `wlrctl toplevel focus app_id:bench-suite` (that also restores it when minimised) and starts the launcher when it is not running. The launcher itself is left off the task list, so the pinned button is its only entry.
+
+**Why sway was dropped.** Slices 1 to 4 ran sway as a tabbed kiosk. Trying the image in QEMU, the user found it unusable for anyone who does not know sway: no close buttons, no taskbar, no visible way to switch tools, and closing a tool was Super+Q, which nobody guesses. The tab strip did switch windows but did not look clickable. labwc fixes all of that with a small config and the same wlroots base, so nothing changes for the apps: same Wayland protocols, same Xwayland fallback, same Mesa.
 
 - cage is smaller (76 KB) but shows one window: once a tool opens, there is no way back to the launcher without closing it. Rejected.
-- labwc floats windows and needs a panel to switch between them. More to configure for no gain here.
+- sfwbar, the other taskbar the issue named, is not packaged in trixie. waybar is, its GTK CSS styles the bar in the launcher palette directly, and its `wlr/taskbar` module reads icons from the desktop entries the launcher already writes.
+- labwc, waybar, wlrctl, swaybg and their libraries (GTK 3, gtkmm, the PipeWire and Pulse client libraries waybar links) replace sway and swaybg in the package list; section 12 has the size cost.
 - Xwayland is included (2.5 MB) for anything that falls back to X11.
 
 **Mesa (Debian 13, 25.0.7):** `mesa-vulkan-drivers` (radv for AMD, anv and hasvk for Intel, nvk for NVIDIA, lavapipe), `libgl1-mesa-dri` and `mesa-libgallium` (radeonsi, iris, crocus, i915, nouveau, llvmpipe, virtio_gpu), `libegl-mesa0`, `libgbm1`, `libvulkan1`. llvmpipe and lavapipe mean a PC with no supported GPU still gets a launcher, slowly. `libllvm19` (124 MB installed) is the price of radeonsi and llvmpipe; it stays.
 
 **Firmware:** `firmware-amd-graphics`, `firmware-intel-graphics`, `firmware-nvidia-graphics` (nouveau's GSP and older blobs), from non-free-firmware, all redistributable unmodified.
 
-**Fonts, keymaps, input:** `fonts-dejavu-core` (egui ships its own fonts, this covers terminals and portals), `fonts-noto-core` only if slice 4 finds a tool that needs more scripts (42 MB installed), `xkb-data` with the layout picked in the launcher's settings and written to sway's `input * xkb_layout`, `libinput` for touchpads and touch screens.
+**Fonts, keymaps, input:** `fonts-dejavu-core` (egui ships its own fonts, this covers terminals and portals), `fonts-noto-core` only if slice 4 finds a tool that needs more scripts (42 MB installed), `xkb-data` with the layout picked in the launcher's settings and written to labwc's `environment` file as `XKB_DEFAULT_LAYOUT`, `libinput` for touchpads and touch screens.
 
-**NVIDIA laptops and desktops:** the default image carries NVIDIA's own stack as well (section 11, #1662): the open kernel modules, GSP firmware, CUDA, Vulkan, EGL and GLX user space and `nvidia-smi`. The default boot entry uses it; a "Safe graphics" entry boots nouveau with NVK instead, for cards the driver does not support (Maxwell, Pascal and Volta, which the open modules do not drive) and for anything the NVIDIA driver breaks. Optimus laptops render on the Intel or AMD iGPU and that is fine for these apps. Licence terms are the ones in inference-bench `docs/design/bare-metal.md` section 2.4: the open kernel modules are MIT/GPLv2; the GSP firmware and driver user space may be redistributed unmodified for a kernel under an OSI licence, with the NVIDIA Driver License text travelling with the image (section 1.1(d)); the GeForce in a datacentre clause (2.8) does not apply to a user's own PC.
+**NVIDIA laptops and desktops:** the default image carries NVIDIA's own stack as well (section 13, #1662): the open kernel modules, GSP firmware, CUDA, Vulkan, EGL and GLX user space and `nvidia-smi`. The default boot entry uses it; a "Safe graphics" entry boots nouveau with NVK instead, for cards the driver does not support (Maxwell, Pascal and Volta, which the open modules do not drive) and for anything the NVIDIA driver breaks. Optimus laptops render on the Intel or AMD iGPU and that is fine for these apps. Licence terms are the ones in inference-bench `docs/design/bare-metal.md` section 2.4: the open kernel modules are MIT/GPLv2; the GSP firmware and driver user space may be redistributed unmodified for a kernel under an OSI licence, with the NVIDIA Driver License text travelling with the image (section 1.1(d)); the GeForce in a datacentre clause (2.8) does not apply to a user's own PC.
 
 ## 3. Hardware the tools need
 
@@ -111,7 +122,7 @@ Two candidates:
 | Time before init runs | the firmware reads the whole 1.3 GB UKI from the stick first: about 45 s on USB 2 (30 MB/s), 13 s on a USB 3 stick (100 MB/s), plus zstd unpacking | the UKI is about 60 MB: under 1 s on USB 3, 2 s on USB 2 |
 | Init to launcher (estimate) | 0.3 s to init (measured in the appliance); then dbus, udev, seat, compositor | systemd with only the units listed in section 3: 3 to 6 s to the first launcher frame |
 | Libraries that are dlopened | missed by the `DT_NEEDED` resolver: Mesa DRI and Vulkan drivers and their ICD files, GBM backends, 32 SPA plugins and 44 PipeWire modules, 14 wireplumber modules, NSS modules, bluez and NetworkManager plugins. Each is a hand kept list | packages bring their own files |
-| Services | the Rust init would supervise udevd, dbus, bluetoothd, NetworkManager, wpa_supplicant, pipewire, wireplumber, polkitd, udisksd, seatd and sway, with their ordering, socket activation, dbus activation and user sessions: that is rewriting systemd and logind | systemd and logind do it; the image adds a few unit files |
+| Services | the Rust init would supervise udevd, dbus, bluetoothd, NetworkManager, wpa_supplicant, pipewire, wireplumber, polkitd, udisksd, seatd and labwc, with their ordering, socket activation, dbus activation and user sessions: that is rewriting systemd and logind | systemd and logind do it; the image adds a few unit files |
 | Hardware coverage | whatever the manifest lists, by hand | Debian's kernel config, firmware packages and udev rules, kept current by Debian |
 | Security updates | rebuild with newer host files; no record of versions | `apt` versions are pinned in the build log; a rebuild picks up Debian security updates |
 | Update path | new image; tools update into the data partition either way | same |
@@ -128,7 +139,7 @@ Plain `live-boot` is not used: it boots from a filesystem image found by scannin
 
 | Part | Installed | In the squashfs (zstd) |
 |---|---|---|
-| Debian user space: systemd, udev, dbus, sway, greetd, seatd, Mesa, fonts, bluez, NetworkManager, PipeWire, polkit, udisks2, foot, SDR libraries (448 packages) | 772 MB | about 230 MB |
+| Debian user space: systemd, udev, dbus, labwc, waybar, greetd, seatd, Mesa, fonts, bluez, NetworkManager, PipeWire, polkit, udisks2, foot, SDR libraries (448 packages) | 772 MB | about 230 MB |
 | `git` and its dependencies (agentbench) | 144 MB | about 30 MB |
 | XDG portal with the GTK file chooser (agentbench file dialogs) | 204 MB | about 55 MB |
 | Kernel modules (Debian 6.12, all of them; slice 4 may trim) | 109 MB | about 100 MB (already xz compressed) |
@@ -184,7 +195,7 @@ Filed in backlog with goal g1, each with a self-contained body.
 | 5 | #1659 | Release job, moving data to a new stick, the docs page on benchsuite.net | #1656, #1657, #1658 | a `workflow_dispatch` run makes the asset and its sha256; export and import tests; the page at 1280x800 and 390x844 |
 | 6 | #1660 | Secure Boot | #1659 | OVMF with Secure Boot keys boots the image and refuses a tampered UKI |
 
-## 10. Slice 2, measured
+## 9. Slice 2, measured
 
 `usb/repart.d/` now writes three partitions and `usb/qemu-check.sh` writes the image to a 16 GB sparse file (`dd conv=sparse`), boots it twice under OVMF and checks the result from a `bench-report` line the image prints on the serial console (`usb/rootfs/usr/lib/bench-suite/report`).
 
@@ -200,7 +211,7 @@ Growing is done by a small unit, `bench-grow-data`, that runs `systemd-repart` a
 
 **Persistence check:** in the first boot the check opens the launcher settings, turns off "keep source with every install" and creates `~/persist-check` in a `foot` terminal, then powers the VM off over QMP. After the second boot the report must show the file present and `source.keep` stored as `0`, and the screendump `20-second-boot.png` is taken. The checks run in the `usb-image` CI job. The SeaBIOS check does not exist because legacy boot was dropped (section 5).
 
-## 9. Slice 1, measured
+## 10. Slice 1, measured
 
 Built on 30 Nov 2026 from `usb/tools.lock` (every tool at its newest release, cambench skipped as it has no release) with `usb/build.sh` in a `debian:trixie` container, and booted by `usb/qemu-check.sh` (OVMF, KVM, `virtio-vga`, 4 GB RAM, 4 vCPUs, no network). The `usb-image` job in `.github/workflows/ci.yml` runs the same two scripts on `workflow_dispatch` and every Monday, and uploads the screendumps, the serial log and the build log.
 
@@ -251,7 +262,7 @@ The check fails when the first frame line does not show within the timeout, or w
 ![gcad](usb-image/03-gcad.png)
 ![launcher with tabs](usb-image/04-launcher-with-tabs.png)
 
-## 10. Slice 4, GPU coverage
+## 11. Slice 4, GPU coverage
 
 **What changed.** The image now installs `mesa-libgallium`, `firmware-amd-graphics`, `firmware-intel-graphics` and `firmware-nvidia-graphics` (build.sh adds the `non-free-firmware` component). The rest of the open stack was already there from slice 1. The launcher prints one line to stderr at start, which journald forwards to the serial console, and shows it in Settings under "renderer":
 
@@ -259,7 +270,7 @@ The check fails when the first frame line does not show within the timeout, or w
 bench-suite: gpu <adapter> | backend <Vulkan|Gl> | type <DiscreteGpu|IntegratedGpu|VirtualGpu|Cpu|Other> | driver <driver and version>
 ```
 
-A hand check on a real PC is one photo of Settings, or `journalctl | grep "bench-suite: gpu"` in a terminal (Super+Enter).
+A hand check on a real PC is one photo of Settings, or `journalctl | grep "bench-suite: gpu"` in a terminal (right click the desktop, Terminal).
 
 **QEMU checks** (`GPU=llvmpipe|virgl usb/qemu-check.sh IMAGE OUTDIR`; it fails when the gpu line is missing, and `EXPECT_ADAPTER=<text>` fails when the adapter does not match). Both paths booted the same image, launched calcbench and gcad from the launcher and screendumped each tab (`docs/design/usb-image/gpu-*`):
 
@@ -279,18 +290,39 @@ virgl gives wgpu only GL, so wgpu uses its GL backend there; the launcher and gc
 
 **Sizes** (same build, with the firmware packages): root file tree 2,143 MB (was 1,954 MB), raw image 1,514 MB (was 1,430 MB), `zstd -19 --long=27` 1,013 MB (was 932 MB).
 
-**Proprietary NVIDIA: decision.** Superseded by section 11: the stack is in the default image, with a "Safe graphics" boot entry, not a separate download.
+**Proprietary NVIDIA: decision.** Superseded by section 13: the stack is in the default image, with a "Safe graphics" boot entry, not a separate download.
 
 **Hand check list** (one photo of Settings per machine showing the renderer line; also open a model in gcad and orbit it):
 
 1. AMD laptop: expect `AMD Radeon ...`, Vulkan, driver radv.
 2. Intel laptop: expect `Intel(R) ... Graphics`, Vulkan, driver anv (hasvk or crocus GL on older chips is fine).
-3. NVIDIA desktop: see section 11 for both boot entries.
+3. NVIDIA desktop: see section 13 for both boot entries.
 4. A PC with no usable GPU driver: expect llvmpipe, a slow launcher but a launcher.
 
 A black screen on any of these is the failure to report; add the model and `lspci -nn` output.
 
-## 11. NVIDIA driver stack (#1662)
+## 12. Desktop: labwc and a taskbar, measured
+
+Section 2 has the design. Built and checked on 30 Nov 2026 with the same `tools.lock` as slice 4.
+
+**What the check does now.** `usb/qemu-check.sh` drives the desktop the way a mouse user would. It launches calcbench from its card, goes back with the taskbar's **Bench Suite** button, launches gcad, brings calcbench forward with its taskbar button, holds Alt and presses Tab, then brings gcad forward from the taskbar and clicks the close button in its title bar. It fails when gcad's taskbar slot is not empty after that click. It then opens Settings, starts gcad on `lid.gcad` from a terminal, and at the end powers the VM off through the taskbar's Power menu, not through QMP, which proves `systemctl poweroff` works for `bench` with no root. The gpu line and the persistence checks are unchanged. Both paths passed:
+
+| Path | Adapter | First frame |
+|---|---|---|
+| llvmpipe | `llvmpipe (LLVM 19.1.7, 256 bits)`, Vulkan | 4.9 to 7.4 s over four boots |
+| virgl | `virgl (<host GPU>)`, GL 4.2 | 5.0 s first boot |
+
+**Sizes** (343 Debian packages, was 255): root file tree 2,265 MB (was 2,143 MB), root squashfs 1,017 MB (was 977 MB), raw image 1,823 MB (was 1,783 MB), `zstd -19 --long=27` 1,053 MB (was 1,013 MB). waybar brings GTK 3 and the audio client libraries it links, about 40 MB compressed in all. Section 13 has the sizes with the NVIDIA stack on top.
+
+![launcher with the taskbar](usb-image/desktop-01-launcher.png)
+![calcbench and gcad on the taskbar](usb-image/desktop-03-calcbench-and-gcad.png)
+![alt tab](usb-image/desktop-05-alt-tab.png)
+![gcad closed from its title bar](usb-image/desktop-06-gcad-closed.png)
+![desktop menu](usb-image/desktop-menu.png)
+![power menu](usb-image/desktop-13-power-menu.png)
+![virgl gcad model](usb-image/desktop-virgl-08-gcad-model.png)
+
+## 13. NVIDIA driver stack (#1662)
 
 **What is in the image.** `usb/nvidia.sh` runs as an mmdebstrap customize hook (`build.sh` skips it with `NVIDIA=0`). Everything comes from NVIDIA's own Debian 13 repository (`developer.download.nvidia.com/compute/cuda/repos/debian13`, keyring `cuda-keyring_1.1-1_all.deb` checked by sha256) at one pinned version, **620.70.10**. Debian's own non-free packages were the first choice, but trixie (and trixie-backports) has 550.163.01, which does not support Blackwell cards (RTX 50 series), so NVIDIA's repo is used instead; the open modules come as `nvidia-kernel-open-dkms` source either way.
 
@@ -315,7 +347,7 @@ A black screen on any of these is the failure to report; add the model and `lspc
 | Bench Suite (default) | `bench.graphics=default module_blacklist=nouveau,nova_core` | `nvidia` binds through its PCI alias, `nvidia-drm` follows (softdep) with KMS on; CUDA, NVIDIA Vulkan and EGL | the module does not bind and is never loaded |
 | Bench Suite (Safe graphics) | `bench.graphics=safe module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm,nvidia_peermem` | nouveau with NVK (Turing and newer), nouveau GL or llvmpipe on older cards | same as default |
 
-The NVIDIA modules are left out of the initrd (`omit_drivers` in `10-bench.conf`), so they load from the root after udev starts, where the blacklist applies. sway starts with `--unsupported-gpu` so it runs on the NVIDIA driver. The session logs one line before sway starts:
+The NVIDIA modules are left out of the initrd (`omit_drivers` in `10-bench.conf`), so they load from the root after udev starts, where the blacklist applies. labwc runs on the NVIDIA driver through GBM (`libnvidia-egl-gbm1`, `nvidia-drm modeset=1`). The session logs one line before labwc starts:
 
 ```
 bench-suite session: graphics entry=<default|safe> nvidia=<loaded|not-loaded> nouveau=<loaded|not-loaded> drm=<driver of each DRM card>

@@ -100,6 +100,7 @@ mod tests {
         let run_directly = [
             "usb/rootfs/usr/lib/bench-suite/launch",
             "usb/rootfs/usr/lib/bench-suite/session",
+            "usb/rootfs/usr/lib/bench-suite/focus-launcher",
             "usb/vnc-shot.py",
         ];
         let mut not_executable = vec![];

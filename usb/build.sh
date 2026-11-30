@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the bench suite USB image: a GPT disk with an ESP (systemd-boot and a UKI) and a
-# read-only zstd squashfs root holding Debian 13, sway, greetd and every tool in tools.lock.
+# read-only zstd squashfs root holding Debian 13, labwc, waybar, greetd and every tool in tools.lock.
 # Runs as root in a debian:trixie container (see .github/workflows/ci.yml).
 #
 #   usb/build.sh [--launcher PATH] [--out DIR]
@@ -126,7 +126,10 @@ cp -r --no-preserve=ownership "$here/rootfs/." "$root/"
 chown -R root:root "$root/etc" "$root/usr/lib/bench-suite" "$root/usr/share/bench-suite"
 chmod 0755 "$root/usr/lib/bench-suite/launch" "$root/usr/lib/bench-suite/session" \
     "$root/usr/lib/bench-suite/grow-data" "$root/usr/lib/bench-suite/report" \
-    "$root/usr/lib/bench-suite/graphics"
+    "$root/usr/lib/bench-suite/focus-launcher" "$root/usr/lib/bench-suite/graphics"
+install -D -m 0644 "$here/../assets/icons/bench-suite.svg" \
+    "$root/usr/share/icons/hicolor/scalable/apps/bench-suite.svg"
+chroot "$root" gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
 chroot "$root" useradd --create-home --shell /bin/bash --comment "bench suite" bench
 chroot "$root" passwd --lock bench
 chroot "$root" passwd --lock root

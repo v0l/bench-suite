@@ -1,0 +1,3 @@
+#!/bin/sh
+wlrctl toplevel focus app_id:bench-suite && exit 0
+exec /usr/lib/bench-suite/launch

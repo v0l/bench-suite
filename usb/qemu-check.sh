@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Boots the USB image under OVMF with KVM, waits for the launcher's first frame on the serial
-# console, then screendumps it, launches calcbench and gcad from the launcher and screendumps
-# each tab. Never opens a window: QEMU runs with -display none and is driven over QMP.
+# console, then screendumps it, launches calcbench and gcad from the launcher, switches between
+# them with the taskbar and Alt+Tab, closes gcad with its title bar button and powers off from
+# the taskbar. Never opens a window: QEMU runs with -display none and is driven over QMP.
 #
 #   usb/qemu-check.sh IMAGE OUTDIR
 set -euo pipefail
@@ -107,6 +108,19 @@ click() {
         "{\"execute\":\"input-send-event\",\"arguments\":{\"events\":[{\"type\":\"btn\",\"data\":{\"down\":false,\"button\":\"left\"}}]}}"
 }
 
+key_event() {
+    qmp "{\"execute\":\"input-send-event\",\"arguments\":{\"events\":[{\"type\":\"key\",\"data\":{\"down\":$2,\"key\":{\"type\":\"qcode\",\"data\":\"$1\"}}}]}}"
+}
+
+alt_tab() {
+    key_event alt true
+    key_event tab true
+    key_event tab false
+    sleep 1
+    shot "$1"
+    key_event alt false
+}
+
 keys() {
     local list="" k
     for k in "$@"; do list+="{\"type\":\"qcode\",\"data\":\"$k\"},"; done
@@ -127,26 +141,59 @@ type_text() {
     done
 }
 
+at() { click $(($1 * 32767 / 1280)) $(($2 * 32767 / 800)); }
+taskbar() {
+    case $1 in
+        suite) at 70 781 ;;
+        first) at 208 781 ;;
+        second) at 320 781 ;;
+        power) at 1248 781 ;;
+    esac
+}
+close_button() { at 1258 14; }
+
 launch_tools() {
-    local w=1280 h=800
-    at() { click $(($1 * 32767 / w)) $(($2 * 32767 / h)); }
     say "launch calcbench"
-    at 621 516
+    at 621 520
     sleep 12
     shot 02-calcbench
-    keys meta_l 1
+    say "back to the launcher from the taskbar"
+    taskbar suite
     sleep 2
     say "launch gcad"
-    at 204 326
+    at 204 330
     sleep 15
-    shot 03-gcad
-    keys meta_l 1
-    sleep 3
-    shot 04-launcher-with-tabs
-    say "settings"
-    at 1047 54
+    shot 03-calcbench-and-gcad
+    say "calcbench from the taskbar"
+    taskbar first
     sleep 2
-    shot 05-settings-renderer
+    shot 04-taskbar-calcbench
+    say "alt tab"
+    alt_tab 05-alt-tab
+    sleep 2
+    say "close gcad with its title bar button"
+    taskbar suite
+    sleep 1
+    taskbar second
+    sleep 2
+    close_button
+    sleep 3
+    shot 06-gcad-closed
+    if ! python3 - "$out/06-gcad-closed.png" <<'EOF'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+slot = {im.getpixel((x, y)) for x in range(275, 345) for y in range(770, 796)}
+sys.exit(0 if len(slot) == 1 else 1)
+EOF
+    then
+        say "gcad is still on the taskbar after its close button"
+        exit 1
+    fi
+    say "settings"
+    at 1047 58
+    sleep 2
+    shot 07-settings-renderer
     keys esc
     sleep 1
     say "gcad on an example part"
@@ -155,7 +202,7 @@ launch_tools() {
     type_text "gcad /usr/share/bench-suite/examples/lid.gcad"
     keys ret
     sleep 20
-    shot 06-gcad-model
+    shot 08-gcad-model
 }
 
 wait_report() {
@@ -166,17 +213,15 @@ wait_report() {
 field() { grep -o "$2=[^ ]*" "$out/$1-report.txt" | cut -d= -f2; }
 
 settings_toggle() {
-    local w=1280 h=800
-    at() { click $(($1 * 32767 / w)) $(($2 * 32767 / h)); }
-    at 48 13
+    taskbar suite
     sleep 2
-    at 1047 54
+    at 1047 58
     sleep 2
     shot 10-settings-before
-    at ${KEEP_X:-437} ${KEEP_Y:-343}
+    at ${KEEP_X:-437} ${KEEP_Y:-327}
     sleep 1
     shot 11-settings-after
-    at ${DONE_X:-790} ${DONE_Y:-510}
+    at ${DONE_X:-790} ${DONE_Y:-494}
     sleep 40
 }
 
@@ -193,7 +238,14 @@ create_file() {
 }
 
 power_off() {
-    qmp '{"execute":"system_powerdown"}'
+    if [ "${1:-}" = taskbar ]; then
+        taskbar power
+        sleep 1
+        shot 13-power-menu
+        at 1176 760
+    else
+        qmp '{"execute":"system_powerdown"}'
+    fi
     local waited=0
     while kill -0 $qemu 2>/dev/null; do
         [ $waited -ge 90 ] && { say "no poweroff after 90s"; return 1; }
@@ -259,7 +311,7 @@ room=$((stick - image_bytes + 256 * 1024 * 1024 - 4 * 1024 * 1024))
 
 settings_toggle
 create_file
-power_off
+power_off taskbar
 
 say "second boot"
 boot_vm

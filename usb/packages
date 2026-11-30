@@ -10,7 +10,14 @@ libpam-systemd
 dracut
 greetd
 seatd
-sway
+labwc
+waybar
+wlrctl
+swaybg
+polkitd
+dbus-user-session
+librsvg2-common
+hicolor-icon-theme
 xwayland
 foot
 mesa-vulkan-drivers

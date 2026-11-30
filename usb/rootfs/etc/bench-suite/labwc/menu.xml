@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_menu>
+  <menu id="root-menu" label="">
+    <item label="Bench Suite" icon="bench-suite">
+      <action name="Execute" command="/usr/lib/bench-suite/focus-launcher" />
+    </item>
+    <item label="Terminal" icon="utilities-terminal">
+      <action name="Execute" command="foot" />
+    </item>
+    <separator />
+    <item label="Restart">
+      <action name="Execute" command="systemctl reboot" />
+    </item>
+    <item label="Power off">
+      <action name="Execute" command="systemctl poweroff" />
+    </item>
+  </menu>
+</openbox_menu>

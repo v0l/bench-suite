@@ -1,0 +1,3 @@
+swaybg --color '#17191d' >/dev/null 2>&1 &
+systemd-cat --identifier=waybar waybar --config /etc/bench-suite/waybar/config.jsonc --style /etc/bench-suite/waybar/style.css &
+/usr/lib/bench-suite/launch &
