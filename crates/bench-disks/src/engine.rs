@@ -1,37 +1,66 @@
-use crate::model::{clean, default_path, short_uuid, today, DEFAULT_MEDIA, Disk, Registry, Row};
+use crate::model::{
+    DEFAULT_MEDIA, Disk, Registry, Row, TOOLS_FOLDER, clean_path, default_path, remove_empty_dir,
+    short_uuid, today,
+};
 use std::collections::BTreeSet;
-use std::path::Path;
-use std::{fs, io};
+use std::fmt;
+use std::fs::File;
+use std::io;
+use std::path::{Path, PathBuf};
 
 pub const STICK_LABELS: [&str; 3] = ["BENCH_EFI", "BENCH_ROOT_A", "BENCH_DATA"];
-const SUPPORTED: [&str; 9] = [
-    "ext2", "ext3", "ext4", "xfs", "btrfs", "f2fs", "vfat", "exfat", "ntfs",
-];
+pub const SUPPORTED: [&str; 9] =
+    ["ext2", "ext3", "ext4", "xfs", "btrfs", "f2fs", "vfat", "exfat", "ntfs"];
+pub const ALLOWED_ROOTS: [&str; 3] = ["/media/", "/mnt/", "/home/bench/"];
+const ESP_TYPES: [&str; 2] = ["c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "0xef"];
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Block {
+    pub object: String,
     pub uuid: String,
     pub label: String,
     pub model: String,
     pub size: u64,
+    pub usage: String,
     pub fstype: String,
+    pub part_type: String,
     pub device: String,
     pub mounted: Vec<String>,
     pub mounted_ro: bool,
     pub dirty: bool,
+    pub on_stick: bool,
+    pub unlocked: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MountSpec {
+    pub path: String,
+    pub fstype: String,
+    pub options: String,
 }
 
 pub trait Udisks {
-    fn blocks(&self) -> Result<Vec<Block>, io::Error>;
-    fn mount(&self, device: &str, path: &str, ro: bool) -> Result<(), io::Error>;
-    fn unmount(&self, path: &str) -> Result<(), io::Error>;
-    fn remount(&self, path: &str, ro: bool) -> Result<(), io::Error>;
+    fn blocks(&self) -> io::Result<Vec<Block>>;
+    fn mount(&self, block: &Block, spec: &MountSpec) -> io::Result<()>;
+    fn unmount(&self, block: &Block) -> io::Result<()>;
+    fn unlock(&self, block: &Block, passphrase: &str) -> io::Result<()>;
+    fn path_busy(&self, path: &str) -> bool;
+    fn user_ids(&self) -> (u32, u32);
+    fn ntfs_driver(&self) -> String {
+        "ntfs3".into()
+    }
 }
 
-pub struct Report {
-    pub rows: Vec<Row>,
-    pub actions: Vec<String>,
+#[derive(Debug)]
+pub struct EngineError(pub String);
+
+impl fmt::Display for EngineError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
 }
+
+impl std::error::Error for EngineError {}
 
 impl From<io::Error> for EngineError {
     fn from(e: io::Error) -> Self {
@@ -39,326 +68,417 @@ impl From<io::Error> for EngineError {
     }
 }
 
-pub struct EngineError(pub String);
-
-impl std::fmt::Display for EngineError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
+fn fail<T>(msg: impl Into<String>) -> Result<T, EngineError> {
+    Err(EngineError(msg.into()))
 }
-impl std::error::Error for EngineError {}
 
 pub struct Engine {
     pub registry: Registry,
+    pub path: PathBuf,
     pub backend: Box<dyn Udisks>,
 }
 
+pub fn hidden(b: &Block) -> bool {
+    b.on_stick
+        || STICK_LABELS.contains(&b.label.as_str())
+        || ESP_TYPES.contains(&b.part_type.to_lowercase().as_str())
+        || b.fstype == "swap"
+        || b.usage.is_empty()
+        || b.uuid.is_empty()
+        || (b.usage == "crypto" && b.unlocked)
+}
+
+pub fn note_for(b: &Block) -> Option<String> {
+    match (b.usage.as_str(), b.fstype.as_str()) {
+        (_, "LVM2_member") => Some("LVM, not supported yet".into()),
+        (_, "linux_raid_member") | ("raid", _) => Some("RAID, not supported yet".into()),
+        ("crypto", "crypto_LUKS") => None,
+        ("crypto", t) => Some(format!("{t} encryption, not supported yet")),
+        ("filesystem", t) if !SUPPORTED.contains(&t) => Some(format!("{t}, not supported yet")),
+        ("filesystem", _) => None,
+        (_, t) if t.is_empty() => Some("no filesystem this can read".into()),
+        (_, t) => Some(format!("{t}, not supported yet")),
+    }
+}
+
+pub fn allowed_path(path: &str) -> bool {
+    ALLOWED_ROOTS.iter().any(|root| path.starts_with(root) && path.len() > root.len())
+}
+
 impl Engine {
-    pub fn new(backend: Box<dyn Udisks>) -> Self {
-        Self {
-            registry: Registry::load().unwrap_or_default(),
-            backend,
-        }
+    pub fn open(backend: Box<dyn Udisks>, path: PathBuf) -> Result<Self, EngineError> {
+        let registry = Registry::load(&path)?;
+        Ok(Self { registry, path, backend })
     }
 
-    fn is_stick(label: &str) -> bool {
-        STICK_LABELS.contains(&label)
+    fn begin(&mut self) -> Result<Option<File>, EngineError> {
+        let lock = lock_file(&self.path).ok();
+        self.registry = Registry::load(&self.path)?;
+        Ok(lock)
     }
 
-    fn taken_paths(&self, blocks: &[Block], skip_uuid: Option<&str>) -> BTreeSet<String> {
-        let mut used = BTreeSet::new();
-        for b in blocks {
-            if Some(&b.uuid) == skip_uuid {
-                continue;
+    fn save(&self) -> Result<(), EngineError> {
+        self.registry.save(&self.path).map_err(EngineError::from)
+    }
+
+    fn spec(&self, b: &Block, path: &str, writable: bool) -> MountSpec {
+        let ro = !writable || b.dirty;
+        let (uid, gid) = self.backend.user_ids();
+        let mut opts = vec![if ro { "ro" } else { "rw" }.to_string()];
+        let mut fstype = b.fstype.clone();
+        match b.fstype.as_str() {
+            "ext2" | "ext3" | "ext4" if b.dirty => opts.push("noload".into()),
+            "xfs" if b.dirty => opts.push("norecovery".into()),
+            "btrfs" if b.dirty => opts.push("rescue=nologreplay".into()),
+            "vfat" | "exfat" => opts.push(format!("uid={uid},gid={gid},umask=0022")),
+            "ntfs" => {
+                fstype = self.backend.ntfs_driver();
+                opts.push(format!("uid={uid},gid={gid},umask=0022"));
             }
-            for m in &b.mounted {
-                used.insert(m.clone());
-            }
+            _ => {}
         }
-        let skip_known = skip_uuid.is_some_and(|u| self.registry.get(u).is_some());
-        for row in &self.registry.disks {
-            if Some(&row.uuid) == skip_uuid {
-                continue;
-            }
-            let present = blocks.iter().any(|b| b.uuid == row.uuid);
-            if present && !skip_known {
-                continue;
-            }
-            if fs::metadata(Path(&row.path)).is_ok() {
-                used.insert(row.path.clone());
-            }
-        }
+        opts.extend(["nosuid", "nodev", "noauto", "nofail"].map(String::from));
+        MountSpec { path: path.to_string(), fstype, options: opts.join(",") }
+    }
+
+    fn taken(&self, blocks: &[Block], uuid: &str) -> BTreeSet<String> {
+        let mut used: BTreeSet<String> = blocks
+            .iter()
+            .filter(|b| b.uuid != uuid)
+            .flat_map(|b| b.mounted.iter().cloned())
+            .collect();
+        used.extend(
+            self.registry.disks.iter().filter(|d| d.uuid != uuid).map(|d| d.path.clone()),
+        );
         used
     }
 
-    fn free_path(&self, wanted: &str, taken: &BTreeSet<String>) -> String {
-        if !taken.contains(wanted) {
+    fn free_path(&self, wanted: &str, blocks: &[Block], uuid: &str) -> String {
+        let taken = self.taken(blocks, uuid);
+        let busy = |p: &str| taken.contains(p) || self.backend.path_busy(p);
+        if !busy(wanted) {
             return wanted.to_string();
         }
-        let mut n = 2;
-        loop {
-            let alt = format!("{wanted}-{n}");
-            if !taken.contains(&alt) {
-                return alt;
-            }
-            n += 1;
-        }
+        (2..)
+            .map(|n| format!("{wanted}-{n}"))
+            .find(|p| !busy(p))
+            .expect("an unused suffix")
     }
 
-    fn refresh_meta(reg: &mut Registry, b: &Block) {
-        if let Some(entry) = reg.get(&b.uuid) {
-            if entry.label != b.label || entry.fstype != b.fstype || entry.last_seen != today() {
-                let entry = reg.entry(entry);
-                entry.label = b.label.clone();
-                entry.fstype = b.fstype.clone();
-                entry.last_seen = today();
-                let _ = reg.save();
-            }
-        }
-    }
-
-    fn cleanup_missing(&mut self, blocks: &[Block]) {
-        for row in self.registry.disks.clone() {
-            if blocks.iter().any(|b| b.uuid == row.uuid) {
-                continue;
-            }
-            let _ = clean(&row.path);
-        }
-    }
-
-    pub fn scan(&mut self) -> Result<Report, EngineError> {
+    fn find(&self, uuid: &str) -> Result<Block, EngineError> {
         let blocks = self.backend.blocks()?;
-        let present: BTreeSet<&str> = blocks.iter().map(|b| b.uuid.as_str()).collect();
-        let mut taken = self.taken_paths(&blocks, None);
-        let mut rows = Vec::new();
-        let mut actions = Vec::new();
-
-        for b in blocks {
-            if Self::is_stick(&b.label) {
-                continue;
-            }
-            let supported = SUPPORTED.contains(&b.fstype.as_str());
-            let note = note_for(&b.fstype);
-            let mut mountpoint = b.mounted.first().cloned();
-            let mut dirty_read_only = b.dirty && b.mounted_ro;
-
-            if let Some(reg) = self.registry.get(&b.uuid) {
-                let writable = reg.writable;
-                let ro = !writable || b.dirty;
-                if let Some(m) = &mountpoint {
-                    if m != &reg.path {
-                        let _ = self.backend.unmount(m);
-                        mountpoint = None;
-                        actions.push(format!("unmounted {m}, not its recorded path"));
-                    } else if b.mounted_ro != ro && !b.dirty {
-                        self.backend.remount(m, ro)?;
-                        dirty_read_only = b.dirty;
-                        actions.push(
-                            if ro {
-                                format!("remounted {m} read-only")
-                            } else {
-                                format!("remounted {m} for writing")
-                            },
-                        );
-                    }
-                }
-                if mountpoint.is_none() && supported && reg.auto && !b.dirty {
-                    let path = self.free_path(&reg.path, &taken);
-                    if path != reg.path {
-                        let mut entry = self.registry.entry(reg);
-                        entry.path = path.clone();
-                        let _ = self.registry.save();
-                    }
-                    match self.backend.mount(&b.device, &path, ro) {
-                        Ok(()) => {
-                            mountpoint = Some(path.clone());
-                            taken.insert(path.clone());
-                            dirty_read_only = b.dirty;
-                            actions.push(format!("mounted {} at {path}", short_uuid(&b.uuid)));
-                        }
-                        Err(e) => actions.push(format!("could not mount {}: {e}", short_uuid(&b.uuid))),
-                    }
-                }
-                Self::refresh_meta(&mut self.registry, b);
-            }
-
-            let reg = self.registry.get(&b.uuid);
-            rows.push(Row {
-                uuid: b.uuid.clone(),
-                label: b.label.clone(),
-                model: b.model.clone(),
-                size: b.size,
-                fstype: b.fstype.clone(),
-                device: b.device.clone(),
-                supported,
-                note,
-                known: reg.is_some(),
-                auto: reg.is_some_and(|d| d.auto),
-                writable: reg.is_some_and(|d| d.writable),
-                path: reg.map(|d| d.path.clone()),
-                mountpoint,
-                dirty_read_only,
-                stick: false,
-            });
+        match blocks.into_iter().find(|b| b.uuid == uuid && !hidden(b)) {
+            Some(b) => Ok(b),
+            None => fail(format!("{} is not in this machine", short_uuid(uuid))),
         }
-
-        for row in self.registry.disks.clone() {
-            if present.contains(row.uuid.as_str()) {
-                continue;
-            }
-            rows.push(Row {
-                uuid: row.uuid.clone(),
-                label: row.label.clone(),
-                model: String::new(),
-                size: 0,
-                fstype: row.fstype.clone(),
-                device: String::new(),
-                supported: SUPPORTED.contains(&row.fstype.as_str()),
-                note: Some("not in this machine".into()),
-                known: true,
-                auto: row.auto,
-                writable: row.writable,
-                path: Some(row.path.clone()),
-                mountpoint: None,
-                dirty_read_only: false,
-                stick: false,
-            });
-        }
-        self.cleanup_missing(&blocks);
-        rows.sort_by(|a, b| a.uuid.cmp(&b.uuid));
-        Ok(Report { rows, actions })
     }
 
-    pub fn mount(&mut self, uuid: &str, path: Option<String>) -> Result<String, EngineError> {
-        let blocks = self.backend.blocks()?;
-        let b = blocks.iter().find(|b| &b.uuid == uuid).ok_or_else(|| {
-            EngineError("no such disk".into())
-        })?;
-        if !SUPPORTED.contains(&b.fstype.as_str()) {
-            return Err(EngineError(format!("{} is not supported yet", b.fstype)));
-        }
-        if let Some(m) = &b.mounted.first() {
-            return Err(EngineError(format!("already mounted at {m}")));
-        }
-        let reg = self.registry.get(uuid).cloned();
-        let wanted = path
-            .map(|p| clean_path(&p))
-            .or_else(|| reg.as_ref().map(|d| d.path.clone()).filter(|p| !p.is_empty()))
-            .unwrap_or_else(|| default_path(&b.uuid, &b.label, &b.fstype));
-        let writable = reg.as_ref().map(|d| d.writable).unwrap_or(false);
-        let mut disk = Disk {
+    fn mount_block(
+        &mut self,
+        b: &Block,
+        blocks: &[Block],
+        wanted: &str,
+        writable: bool,
+    ) -> Result<String, EngineError> {
+        let path = self.free_path(wanted, blocks, &b.uuid);
+        let spec = self.spec(b, &path, writable);
+        self.backend.mount(b, &spec)?;
+        Ok(path)
+    }
+
+    fn remember(&mut self, b: &Block, path: String, writable: bool) {
+        let auto = self.registry.get(&b.uuid).is_none_or(|d| d.auto);
+        self.registry.upsert(Disk {
             uuid: b.uuid.clone(),
             label: b.label.clone(),
             fstype: b.fstype.clone(),
-            path: wanted,
+            path,
             writable,
-            auto: true,
+            auto,
             last_seen: today(),
+        });
+    }
+
+    pub fn scan(&mut self) -> Result<Vec<String>, EngineError> {
+        let _lock = self.begin()?;
+        let blocks = self.backend.blocks()?;
+        let mut actions = Vec::new();
+        let mut changed = false;
+        for b in blocks.iter().filter(|b| !hidden(b)) {
+            let Some(disk) = self.registry.get(&b.uuid).cloned() else { continue };
+            if disk.label != b.label || disk.fstype != b.fstype || disk.last_seen != today() {
+                let entry = self.registry.get_mut(&b.uuid).expect("known");
+                entry.label = b.label.clone();
+                entry.fstype = b.fstype.clone();
+                entry.last_seen = today();
+                changed = true;
+            }
+            if !disk.auto || !b.mounted.is_empty() || note_for(b).is_some() || b.usage != "filesystem"
+            {
+                continue;
+            }
+            let current: Vec<Block> = self.backend.blocks()?;
+            match self.mount_block(b, &current, &disk.path, disk.writable) {
+                Ok(path) => {
+                    if path != disk.path {
+                        self.registry.get_mut(&b.uuid).expect("known").path = path.clone();
+                        changed = true;
+                    }
+                    let how = if !disk.writable || b.dirty { "read-only" } else { "for writing" };
+                    actions.push(format!("mounted {} at {path} {how}", short_uuid(&b.uuid)));
+                }
+                Err(e) => actions.push(format!("could not mount {}: {e}", short_uuid(&b.uuid))),
+            }
+        }
+        let present: BTreeSet<&str> = blocks.iter().map(|b| b.uuid.as_str()).collect();
+        for disk in &self.registry.disks {
+            if !present.contains(disk.uuid.as_str())
+                && disk.path.starts_with(DEFAULT_MEDIA)
+                && !self.backend.path_busy(&disk.path)
+                && remove_empty_dir(&disk.path)
+            {
+                actions.push(format!("removed the empty folder {}", disk.path));
+            }
+        }
+        if changed {
+            self.save()?;
+        }
+        Ok(actions)
+    }
+
+    pub fn rows(&self) -> Result<Vec<Row>, EngineError> {
+        let blocks = self.backend.blocks()?;
+        let tools = self.registry.tools_uuid().map(str::to_string);
+        let mut rows: Vec<Row> = blocks
+            .iter()
+            .filter(|b| !hidden(b))
+            .map(|b| {
+                let disk = self.registry.get(&b.uuid);
+                Row {
+                    uuid: b.uuid.clone(),
+                    object: b.object.clone(),
+                    label: b.label.clone(),
+                    model: b.model.clone(),
+                    size: b.size,
+                    fstype: b.fstype.clone(),
+                    device: b.device.clone(),
+                    supported: b.usage == "filesystem" && note_for(b).is_none(),
+                    present: true,
+                    note: note_for(b),
+                    known: disk.is_some(),
+                    auto: disk.is_some_and(|d| d.auto),
+                    writable: disk.is_some_and(|d| d.writable),
+                    locked: b.usage == "crypto" && !b.unlocked,
+                    path: disk.map(|d| d.path.clone()),
+                    mountpoint: b.mounted.first().cloned(),
+                    mounted_ro: b.mounted_ro,
+                    dirty: b.dirty,
+                    tools: tools.as_deref() == Some(b.uuid.as_str()),
+                }
+            })
+            .collect();
+        let present: BTreeSet<&str> = blocks.iter().map(|b| b.uuid.as_str()).collect();
+        rows.extend(self.registry.disks.iter().filter(|d| !present.contains(d.uuid.as_str())).map(
+            |d| Row {
+                uuid: d.uuid.clone(),
+                label: d.label.clone(),
+                fstype: d.fstype.clone(),
+                supported: SUPPORTED.contains(&d.fstype.as_str()),
+                known: true,
+                auto: d.auto,
+                writable: d.writable,
+                path: Some(d.path.clone()),
+                tools: tools.as_deref() == Some(d.uuid.as_str()),
+                ..Row::default()
+            },
+        ));
+        rows.sort_by_key(|r| (!r.present, r.name().to_lowercase(), r.uuid.clone()));
+        Ok(rows)
+    }
+
+    pub fn mount(&mut self, uuid: &str, path: Option<&str>) -> Result<String, EngineError> {
+        let _lock = self.begin()?;
+        let b = self.find(uuid)?;
+        if let Some(note) = note_for(&b) {
+            return fail(note);
+        }
+        if b.usage == "crypto" {
+            return fail("unlock it first");
+        }
+        if let Some(m) = b.mounted.first() {
+            return fail(format!("already mounted at {m}"));
+        }
+        let known = self.registry.get(uuid).cloned();
+        let wanted = match path {
+            Some(p) => checked_path(p)?,
+            None => known
+                .as_ref()
+                .map(|d| d.path.clone())
+                .filter(|p| !p.is_empty())
+                .unwrap_or_else(|| default_path(&b.uuid, &b.label, &b.fstype)),
         };
-        let taken = self.taken_paths(&blocks, Some(uuid));
-        let path = self.free_path(&disk.path, &taken);
-        disk.path = path.clone();
-        disk.auto = true;
-        let entry = self.registry.entry(&disk);
-        entry.writable = writable;
-        self.backend
-            .mount(&b.device, &path, !writable || b.dirty)
-            .map_err(|e| EngineError(e.to_string()))?;
-        self.registry.save()?;
+        let writable = known.as_ref().is_some_and(|d| d.writable);
+        let blocks = self.backend.blocks()?;
+        let path = self.mount_block(&b, &blocks, &wanted, writable)?;
+        self.remember(&b, path.clone(), writable);
+        if let Some(d) = self.registry.get_mut(uuid) {
+            d.auto = true;
+        }
+        self.save()?;
         Ok(path)
     }
 
     pub fn unmount(&mut self, uuid: &str) -> Result<String, EngineError> {
-        let blocks = self.backend.blocks()?;
-        let b = blocks.iter().find(|b| &b.uuid == uuid).ok_or_else(|| {
-            EngineError("no such disk".into())
-        })?;
-        let m = b
-            .mounted
-            .first()
-            .cloned()
-            .ok_or_else(|| EngineError("not mounted".into()))?;
-        self.backend.unmount(&m)?;
+        let b = self.find(uuid)?;
+        let Some(m) = b.mounted.first().cloned() else {
+            return fail("not mounted");
+        };
+        self.backend.unmount(&b)?;
+        if m.starts_with(DEFAULT_MEDIA) {
+            remove_empty_dir(&m);
+        }
+        Ok(m)
+    }
+
+    pub fn set_writable(&mut self, uuid: &str, writable: bool) -> Result<String, EngineError> {
+        let _lock = self.begin()?;
+        let b = self.find(uuid)?;
+        if note_for(&b).is_some() || b.usage != "filesystem" {
+            return fail("this disk cannot be mounted");
+        }
         let path = self
             .registry
             .get(uuid)
             .map(|d| d.path.clone())
-            .unwrap_or(m.clone());
-        Ok(clean(&path).unwrap_or(m))
-    }
-
-    pub fn set_writable(&mut self, uuid: &str, writable: bool) -> Result<String, EngineError> {
-        let blocks = self.backend.blocks()?;
-        let b = blocks.iter().find(|b| &b.uuid == uuid).ok_or_else(|| {
-            EngineError("no such disk".into())
-        })?;
-        let reg = self.registry.get(uuid).cloned();
-        let disk = Disk {
-            uuid: b.uuid.clone(),
-            label: b.label.clone(),
-            fstype: b.fstype.clone(),
-            path: reg.as_ref().map(|d| d.path.clone()).unwrap_or_default(),
-            writable,
-            auto: true,
-            last_seen: today(),
+            .unwrap_or_else(|| default_path(&b.uuid, &b.label, &b.fstype));
+        let path = match b.mounted.first().cloned() {
+            Some(m) => {
+                self.backend.unmount(&b)?;
+                let blocks = self.backend.blocks()?;
+                let wanted = if self.registry.get(uuid).is_some() { path } else { m };
+                self.mount_block(&b, &blocks, &wanted, writable)?
+            }
+            None => path,
         };
-        let entry = self.registry.entry(&disk);
-        if entry.path.is_empty() {
-            entry.path = default_path(&b.uuid, &b.label, &b.fstype);
-        }
-        let path = entry.path.clone();
-        if let Some(m) = &b.mounted.first() {
-            self.backend.remount(m, !writable).map_err(|e| EngineError(e.to_string()))?;
-        }
-        self.registry.save()?;
+        self.remember(&b, path, writable);
+        self.save()?;
+        Ok(if b.dirty && writable {
+            "writes are allowed once the disk is shut down cleanly in its own system".into()
+        } else if writable {
+            "writes allowed".into()
+        } else {
+            "read-only".into()
+        })
+    }
+
+    pub fn set_path(&mut self, uuid: &str, path: &str) -> Result<String, EngineError> {
+        let wanted = checked_path(path)?;
+        let _lock = self.begin()?;
+        let b = self.find(uuid).ok();
+        let Some(disk) = self.registry.get(uuid).cloned() else {
+            return fail("mount it once before choosing its folder");
+        };
+        let blocks = self.backend.blocks()?;
+        let path = match b.as_ref().filter(|b| !b.mounted.is_empty()) {
+            Some(b) => {
+                self.backend.unmount(b)?;
+                let old = b.mounted[0].clone();
+                if old.starts_with(DEFAULT_MEDIA) {
+                    remove_empty_dir(&old);
+                }
+                let blocks = self.backend.blocks()?;
+                self.mount_block(b, &blocks, &wanted, disk.writable)?
+            }
+            None => self.free_path(&wanted, &blocks, uuid),
+        };
+        self.registry.get_mut(uuid).expect("known").path = path.clone();
+        self.save()?;
         Ok(path)
     }
 
-    pub fn set_path(&mut self, uuid: &str, path: String) -> Result<String, EngineError> {
-        let path = clean_path(&path);
-        let reg = self
-            .registry
-            .get(uuid)
-            .cloned()
-            .ok_or_else(|| EngineError("not remembered".into()))?;
-        let entry = self.registry.entry(&reg);
-        entry.path = path.clone();
-        self.registry.save()?;
-        Ok(path)
+    pub fn set_auto(&mut self, uuid: &str, auto: bool) -> Result<(), EngineError> {
+        let _lock = self.begin()?;
+        let Some(d) = self.registry.get_mut(uuid) else {
+            return fail("not remembered");
+        };
+        d.auto = auto;
+        self.save()
     }
 
     pub fn forget(&mut self, uuid: &str) -> Result<String, EngineError> {
-        let blocks = self.backend.blocks()?;
-        if let Some(b) = blocks.iter().find(|b| &b.uuid == uuid) {
-            if let Some(m) = b.mounted.first() {
-                let _ = self.backend.unmount(m);
-            }
+        let _lock = self.begin()?;
+        if self.registry.get(uuid).is_none() {
+            return fail("not remembered");
         }
-        let disk = self
-            .registry
-            .remove(uuid)
-            .ok_or_else(|| EngineError("not remembered".into()))?;
-        self.registry.save()?;
-        Ok(clean(&disk.path).unwrap_or(disk.path))
+        if let Ok(b) = self.find(uuid)
+            && !b.mounted.is_empty()
+        {
+            self.backend.unmount(&b)?;
+        }
+        let disk = self.registry.remove(uuid).expect("known");
+        if self.registry.tools_dir.as_deref().is_some_and(|t| Path::new(t).starts_with(&disk.path))
+        {
+            self.registry.tools_dir = None;
+        }
+        self.save()?;
+        if disk.path.starts_with(DEFAULT_MEDIA) {
+            remove_empty_dir(&disk.path);
+        }
+        Ok(disk.path)
+    }
+
+    pub fn unlock(&mut self, uuid: &str, passphrase: &str) -> Result<(), EngineError> {
+        let b = self.find(uuid)?;
+        if b.usage != "crypto" {
+            return fail("this disk is not encrypted");
+        }
+        self.backend.unlock(&b, passphrase)?;
+        Ok(())
+    }
+
+    pub fn set_tools(&mut self, uuid: Option<&str>) -> Result<Option<String>, EngineError> {
+        let _lock = self.begin()?;
+        let dir = match uuid {
+            None => None,
+            Some(uuid) => {
+                let b = self.find(uuid)?;
+                let Some(m) = b.mounted.first() else {
+                    return fail("mount it first");
+                };
+                if b.mounted_ro {
+                    return fail("allow writes on it first");
+                }
+                let dir = Path::new(m).join(TOOLS_FOLDER);
+                std::fs::create_dir_all(&dir)?;
+                Some(dir.to_string_lossy().into_owned())
+            }
+        };
+        self.registry.tools_dir = dir.clone();
+        self.save()?;
+        Ok(dir)
     }
 }
 
-fn clean_path(p: &str) -> String {
-    let p = p.trim().trim_end_matches('/');
-    if p.is_empty() {
-        DEFAULT_MEDIA.to_string()
-    } else {
-        p.to_string()
+fn checked_path(p: &str) -> Result<String, EngineError> {
+    match clean_path(p) {
+        Some(p) if allowed_path(&p) => Ok(p),
+        _ => fail(format!(
+            "pick a folder under {}",
+            ALLOWED_ROOTS.map(|r| r.trim_end_matches('/')).join(", ")
+        )),
     }
 }
 
-fn note_for(fstype: &str) -> Option<String> {
-    match fstype {
-        "lvm2_member" | "lvmPV" => Some("LVM, not supported yet".into()),
-        "linux_raid_member" | "raid" => Some("RAID, not supported yet".into()),
-        "swap" => Some("swap, left as swap".into()),
-        "iso9660" => Some("cdrom, not mounted".into()),
-        "" => None,
-        _ => None,
-    }
+fn lock_file(registry: &Path) -> io::Result<File> {
+    let target = std::fs::read_link(registry)
+        .map(|l| registry.parent().unwrap_or(Path::new("/")).join(l))
+        .unwrap_or_else(|_| registry.to_path_buf());
+    let dir = target.parent().unwrap_or(Path::new("."));
+    std::fs::create_dir_all(dir)?;
+    let f = File::options().create(true).truncate(false).write(true).open(dir.join(".disks.lock"))?;
+    f.lock()?;
+    Ok(f)
 }
+
+#[cfg(test)]
+mod tests;
