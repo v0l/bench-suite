@@ -564,7 +564,7 @@ secure boot: shim, systemd-boot and the UKI are signed; users enrol EFI/BOOT/ben
 | 6 | unsigned image, Secure Boot off (`OVMF_CODE_4M.fd`) | boots to the launcher as before, `secureboot=off key=no-cert` |
 | 7 | signed image, Secure Boot off, nothing enrolled | boots; Settings says "off, key not enrolled" with the three steps |
 
-`usb/qemu-check.sh` (sections 9 to 13) passed on the signed image with Secure Boot off for both entries (first frame 7.0 s default, 6.6 s safe) and on the unsigned image (6.0 s): tools, taskbar, Alt+Tab, settings, persistence over a second boot. Its settings click now finds the dialog in the screendump, since the dialog's height depends on the Secure Boot state. The egui test `settings_show_secure_boot_and_the_enrol_steps_on_phone_and_desktop` lays Settings out at 1280x800, 390x844 and 412x900 with the key enrolled and not, and the settings dialog now narrows to fit a phone (it was a fixed 420 px, wider than 390).
+`usb/qemu-check.sh` (sections 9 to 13) passed on the signed image with Secure Boot off for both entries (first frame 7.0 s default, 6.6 s safe) and on the unsigned image (6.0 s): tools, taskbar, Alt+Tab, settings, persistence over a second boot. Its settings click now finds the dialog in the screendump, since the dialog's height depends on the Secure Boot state. The egui test `settings_show_secure_boot_and_the_enrol_steps_on_phone_and_desktop` lays Settings out at 1280x800, 390x844 and 412x900 with the key enrolled and not, and again over the System tab in image mode (where the phone header puts its buttons on a second row), and the settings dialog now narrows to fit a phone (it was a fixed 420 px, wider than 390).
 
 ![shim refuses before the key is enrolled](usb-image/sb-01-shim-refuses-before-enrol.png)
 ![MokManager](usb-image/sb-03-mok-menu.png)
@@ -577,6 +577,7 @@ secure boot: shim, systemd-boot and the UKI are signed; users enrol EFI/BOOT/ben
 ![unsigned image with Secure Boot off](usb-image/sb-61-unsigned-sb-off-launcher.png)
 ![the enrol steps in Settings](usb-image/sb-71-settings-key-not-enrolled.png)
 ![the enrol steps at phone width](usb-image/sb-settings-not-enrolled-390x844.png)
+![Settings over the System tab at phone width](usb-image/sb-settings-over-system-390x844.png)
 
 **Hand checks on real hardware.** One photo per step.
 
