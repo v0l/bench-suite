@@ -1575,4 +1575,86 @@ mod tests {
         let h = render(hub, [1280.0, 800.0]);
         assert!(!header_labels(&h).iter().any(|(t, _, _)| t == "disks"));
     }
+
+    fn system_hub(gpus: crate::machine::Gpus, image: bool) -> Hub {
+        let mut shown = hub();
+        shown.search.clear();
+        shown.disks.available = image;
+        shown.system.open = true;
+        shown.system.facts = Some(crate::machine::tests::desktop_facts());
+        shown.system.gpus = Some(gpus);
+        shown
+    }
+
+    #[test]
+    fn the_system_tab_fits_phone_and_desktop() {
+        use crate::machine::gpu::tests::{virtio, workstation};
+        let cases = [("system", workstation(), false), ("system-vm-safe", virtio("safe"), true)];
+        for (name, gpus, image) in cases {
+            for size in [[1280.0, 800.0], [390.0, 844.0], [412.0, 900.0]] {
+                let mut h = render(system_hub(gpus.clone(), image), size);
+                let shot = h.render().unwrap();
+                let dir = std::env::var("BENCH_SHOTS")
+                    .unwrap_or_else(|_| std::env::temp_dir().display().to_string());
+                shot.save(format!("{dir}/{name}-{}x{}.png", size[0], size[1])).unwrap();
+                assert_header_fits(&h, size);
+                let tall = render(system_hub(gpus.clone(), image), [size[0], 3000.0]);
+                let text = painted(&tall);
+                let mut want = vec![
+                    "system",
+                    "copy as text",
+                    "amd ryzen threadripper 9960x 24-cores",
+                    "24 cores, 48 threads",
+                    "avx-512",
+                    "62.2 gib",
+                    "enp97s0",
+                    "10.100.2.34/24",
+                    "samsung ssd 9100 pro 4tb",
+                ];
+                if image {
+                    want.extend([
+                        "no usable gpu",
+                        "safe graphics is on",
+                        "llvmpipe",
+                        "mount and unmount in disks",
+                    ]);
+                } else {
+                    want.extend(["the apps will use: cuda", "sm_120, 188 sms", "libcuda, cuda 13.0"]);
+                }
+                for w in want {
+                    assert!(text.contains(w), "{name} {size:?}: no {w:?} in {text}");
+                }
+                let screen = Rect::from_min_size(Pos2::ZERO, vec2(size[0], 3000.0));
+                for (t, rect, _) in header_labels_all(&tall) {
+                    assert!(
+                        rect.right() <= screen.right() + 0.5,
+                        "{name} {size:?}: {t:?} runs off the right edge {rect:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn copy_as_text_puts_the_whole_report_on_the_clipboard() {
+        use egui_kittest::kittest::Queryable;
+        use crate::machine::gpu::tests::virtio;
+        let mut h = render(system_hub(virtio("safe"), true), [1280.0, 800.0]);
+        h.state_mut().gpu = "bench-suite: gpu llvmpipe | backend Vulkan".into();
+        h.get_by_label("copy as text").click();
+        h.step();
+        let copied = h
+            .output()
+            .platform_output
+            .commands
+            .iter()
+            .find_map(|c| match c {
+                egui::OutputCommand::CopyText(t) => Some(t.clone()),
+                _ => None,
+            })
+            .expect("nothing copied");
+        for want in ["CPU\n", "GPU\n", "RAM\n", "NET\n", "DISKS\n", "safe graphics", "launcher   gpu llvmpipe"] {
+            assert!(copied.contains(want), "no {want:?} in {copied}");
+        }
+    }
 }

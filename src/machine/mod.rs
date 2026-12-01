@@ -1,4 +1,4 @@
-mod gpu;
+pub mod gpu;
 mod linux;
 mod mac;
 mod view;
@@ -322,6 +322,7 @@ type FactsDone = (Facts, Instant);
 
 pub struct System {
     pub open: bool,
+    pub live: bool,
     pub facts: Option<Facts>,
     pub gpus: Option<Gpus>,
     pub copied: Option<Instant>,
@@ -336,6 +337,7 @@ impl Default for System {
     fn default() -> Self {
         Self {
             open: false,
+            live: false,
             facts: None,
             gpus: None,
             copied: None,
@@ -349,6 +351,10 @@ impl Default for System {
 }
 
 impl System {
+    pub fn new() -> Self {
+        Self { live: true, ..Self::default() }
+    }
+
     pub fn poll(&mut self, ctx: &egui::Context) {
         while let Ok((mut facts, _)) = self.facts_done.1.try_recv() {
             let before = self.facts.as_ref().and_then(|f| f.cpu.ticks);
@@ -362,7 +368,7 @@ impl System {
             self.gpus = Some(gpus);
             self.probing = false;
         }
-        if !self.open {
+        if !self.open || !self.live {
             return;
         }
         if self.gpus.is_none() && !self.probing {
@@ -453,8 +459,14 @@ pub mod fixture {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
+
+    pub fn desktop_facts() -> Facts {
+        let mut f = facts(Os::Linux, &fixture::Fixture::new("desktop"));
+        f.cpu.load = Some(37.0);
+        f
+    }
 
     #[test]
     fn load_is_the_busy_share_of_ticks_between_two_reads() {

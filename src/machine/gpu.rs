@@ -151,9 +151,9 @@ impl Gpus {
             if !a.driver.is_empty() {
                 facts.push(("driver", a.driver.clone()));
             }
-            facts.push(("largest buffer", super::size_text(a.max_buffer)));
+            facts.push(("max buffer", super::size_text(a.max_buffer)));
             facts.push(("subgroup", a.subgroup_text()));
-            facts.push(("matrix cores", if a.coop_matrix { "yes" } else { "no" }.into()));
+            facts.push(("matrix ops", if a.coop_matrix { "yes" } else { "no" }.into()));
             out.push(Device { name: a.name.clone(), facts, verdict });
         }
         if out.iter().any(|d| d.verdict.usable()) {
@@ -208,7 +208,7 @@ impl Gpus {
             ),
         ];
         if let Some(k) = &self.kernel_driver {
-            out.push(("kernel driver", k.clone()));
+            out.push(("kernel", k.clone()));
         }
         if let Some(entry) = &self.graphics_entry {
             let text = if entry == "safe" {
