@@ -47,13 +47,16 @@ mod tests {
         if let egui_wgpu::WgpuSetup::CreateNew(new) = &mut setup {
             new.instance_descriptor.flags = egui_wgpu::wgpu::InstanceFlags::empty();
         }
-        let mut h = Harness::builder().with_size(size).wgpu_setup(setup).build_ui_state(
-            |ui, agent: &mut Page| {
-                egui_bench::theme::install(ui.ctx());
-                agent.show(ui);
-            },
-            agent,
-        );
+        let mut h = {
+            let _vulkan = crate::GPU_INSTANCE.lock().unwrap_or_else(|e| e.into_inner());
+            Harness::builder().with_size(size).wgpu_setup(setup).build_ui_state(
+                |ui, agent: &mut Page| {
+                    egui_bench::theme::install(ui.ctx());
+                    agent.show(ui);
+                },
+                agent,
+            )
+        };
         h.run_steps(4);
         h
     }

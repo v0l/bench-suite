@@ -16,6 +16,9 @@ mod source;
 mod system;
 mod view;
 
+#[cfg(test)]
+pub(crate) static GPU_INSTANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn main() -> eframe::Result<()> {
     if let Some(code) = agent::run_helper().or_else(machine::run_report) {
         std::process::exit(code);
