@@ -157,7 +157,7 @@ A GPT disk image, written with `systemd-repart` from definitions in `usb/repart.
 
 | # | Partition | Type and label | Size | Contents |
 |---|---|---|---|---|
-| 1 | ESP | FAT32, `BENCH_EFI` | 512 MB | `EFI/BOOT/BOOTX64.EFI` (systemd-boot) and `EFI/Linux/bench-suite-<tag>.efi` (the UKI) |
+| 1 | ESP | FAT32, `BENCH_EFI` | 512 MB | `EFI/BOOT/BOOTX64.EFI` (shim), `EFI/BOOT/grubx64.efi` (systemd-boot), `EFI/BOOT/mmx64.efi`, `EFI/BOOT/bench-suite.der` and `EFI/Linux/bench-suite-<tag>.efi` (the UKI); section 7 |
 | 2 | Root A | `root-x86-64`, squashfs zstd, `BENCH_ROOT_A` | the squashfs, sized by `systemd-repart` | the read-only system and the seeded tools |
 | 3 | Data | ext4, `BENCH_DATA` | 256 MB in the image, grown to fill the stick on first boot | everything the user changes |
 
@@ -180,7 +180,42 @@ A GPT disk image, written with `systemd-repart` from definitions in `usb/repart.
 - polkit allows the active local session to manage Wi-Fi (NetworkManager), Bluetooth and mount removable drives (udisks2), which are the defaults for an active session, and nothing else. Installing packages is not possible, which is fine: tools update into the user's folder.
 - The root filesystem is read-only squashfs; anything changed in `/etc` is gone at the next boot.
 - `BENCH_DATA` is not encrypted in the first slices. An optional LUKS passphrase on first boot is a later decision for the user: it protects a lost stick but adds a prompt to every boot.
-- Secure Boot signing is slice 6. Until then the docs say to turn Secure Boot off to boot the stick.
+- Secure Boot: the stick boots with Secure Boot on once the user enrols the bench suite key on that PC, a one time step on a blue screen at first boot. Below.
+
+### Secure Boot
+
+**The chain.** Every file on the ESP is checked before it runs:
+
+| ESP file | What it is | Signed by | Checked by |
+|---|---|---|---|
+| `EFI/BOOT/BOOTX64.EFI` | Debian's shim (`shim-signed`) | Microsoft's third party UEFI CA | the PC's firmware, with the Microsoft keys every PC ships |
+| `EFI/BOOT/grubx64.efi` | systemd-boot (`systemd-boot-efi`), under the name shim starts | the bench suite key | shim, against the keys in MOK |
+| `EFI/Linux/bench-suite-<tag>.efi` | the UKI: kernel, initrd, both boot entries' command lines | the bench suite key (`ukify --signtool=sbsign`) | systemd-boot through shim's verify protocol |
+| `updates/nvidia/*.ko` in the root | the NVIDIA open modules | the bench suite key (`sign-file sha256`) | the kernel, which takes MOK keys into its machine keyring |
+| `EFI/BOOT/mmx64.efi` | MokManager (`shim-helpers-amd64-signed`) | Microsoft, through shim | shim |
+| `EFI/BOOT/bench-suite.der` | the bench suite certificate | | read by MokManager when the user enrols it |
+
+The kernel inside the UKI is Debian's, which also carries Debian's signature, but that does not matter here: the whole UKI is signed with our key, and our key is what shim checks. The kernel runs in lockdown `integrity` mode when it sees Secure Boot, so it refuses unsigned modules and `/dev/mem` writes. The squashfs root is not signed; it is read only and comes from the same stick, so an attacker who can rewrite it can rewrite the ESP too. dm-verity on the root would close that, and is not part of this slice.
+
+**First boot on a PC with Secure Boot on.** The key is not enrolled yet, so shim refuses systemd-boot and shows a blue box, "Verification failed: (0x1A) Security Violation". Pressing Enter starts MokManager ("Shim UEFI key management", a 10 second count). The user then:
+
+1. presses any key before the count ends;
+2. picks **Enroll key from disk**, then `BENCH_EFI`, `EFI`, `BOOT`, `bench-suite.der`, then **Continue** and **Yes** (View key 0 shows `CN=Bench Suite Secure Boot` and the SHA1 fingerprint, which the release notes print (#1659) so the user can compare);
+3. picks **Reboot**.
+
+The stick then boots straight to the launcher on that PC every time. Enrolling from disk needs no password, because the person at the keyboard is the proof MokManager asks for. The other route, `mokutil --import` from a running Linux and a password at the next boot, is the same result in two boots and needs root, which the stick does not give the user. The launcher's Settings shows `Secure Boot: on, key enrolled`, `off, key not enrolled` and so on, read from the `SecureBoot` EFI variable and `mokutil --test-key`, and prints the three steps above when the key is not enrolled.
+
+**If the PC refuses the stick.** Either enrol the key as above, or turn Secure Boot off in the firmware setup (usually F2 or Del at power on, under Security or Boot). Some PCs ship with Microsoft's Windows key but with the third party CA turned off, so shim itself is refused with the firmware's own message (some "Secured core" laptops, many 2022 and newer Lenovo models among them). On those, turn on "Allow Microsoft 3rd party UEFI CA" in the firmware, or turn Secure Boot off. A stick built with no key (below) also needs Secure Boot off; Settings then says `image not signed`.
+
+**NVIDIA.** The open modules are built in the image build and signed with the same key, so on an enrolled PC they load with Secure Boot on and the default entry gives the NVIDIA driver. The kernel trusts MOK keys for modules because Debian builds it with `CONFIG_INTEGRITY_MACHINE_KEYRING` and shim sets `MokListTrustedRT` by default. "Safe graphics" (nouveau) is the fallback for older cards, not for Secure Boot.
+
+**Why this design.** Three options were weighed:
+
+1. Debian's own signed chain (shim, Debian's signed systemd-boot or GRUB, Debian's signed kernel). It boots with no enrolment, but Debian signs only Debian's binaries: our UKI, with our initrd and our command lines, would not be signed, and neither would the NVIDIA modules. It would mean giving up the UKI and the NVIDIA stack.
+2. Debian's shim with our own key in MOK. Chosen. One enrolment per PC, and everything we build is signed.
+3. Our own shim signed by Microsoft's UEFI CA. No enrolment at all, but Microsoft signs shims only for organisations that pass the shim review board, pay for an EV code signing certificate and keep an SBAT and revocation process going. That is a cost and an ongoing duty, so it is left as the user's later decision.
+
+**Keys.** `usb/sb-keygen.sh DIR` makes an RSA 2048 key and a 20 year code signing certificate offline and says where each part goes. The private key is a secret: it lives in the CI secret `BENCH_SB_KEY` and one offline backup, never in the repo. `usb/build.sh` takes `BENCH_SB_KEY` and `BENCH_SB_CERT`, each a file path or the PEM text itself (what a CI secret gives), copies them to a folder only root can read, signs systemd-boot, the UKI with both profiles and the NVIDIA modules, checks each signature with `sbverify` and `modinfo -F signer`, and deletes the copies. With neither set the build prints that the image is unsigned and needs Secure Boot off, and the ESP gets an unsigned systemd-boot as `grubx64.efi` behind shim, which boots any PC with Secure Boot off as before. If the key ever leaks, make a new one: every user enrols the new certificate once, and should delete the old one with MokManager's **Delete MOK**.
 
 ## 8. Slices
 
@@ -193,7 +228,7 @@ Filed in backlog with goal g1, each with a self-contained body.
 | 3 | #1657 | Hardware: udev rules, Bluetooth, serial, SDR, audio, Wi-Fi | #1656 | services up and rules verified in QEMU; real devices by a hand check list for the user |
 | 4 | #1658 | GPU coverage: Mesa, nouveau, NVIDIA optional | #1655 | virgl and llvmpipe paths screendumped in QEMU; hand check list for real GPUs |
 | 5 | #1659 | Release job, moving data to a new stick, the docs page on benchsuite.net | #1656, #1657, #1658 | a `workflow_dispatch` run makes the asset and its sha256; export and import tests; the page at 1280x800 and 390x844 |
-| 6 | #1660 | Secure Boot | #1659 | OVMF with Secure Boot keys boots the image and refuses a tampered UKI |
+| 6 | #1660 | Secure Boot | #1655 | OVMF with Secure Boot keys boots the image and refuses a tampered UKI; section 15 |
 
 ## 9. Slice 2, measured
 

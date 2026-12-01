@@ -20,8 +20,8 @@ pub struct SecureBoot {
 }
 
 pub const ENROL_STEPS: &str = "To keep Secure Boot on, enrol the bench suite key once on each PC:\n\
-    1. Restart with the stick in and Secure Boot on. A blue key management screen comes up: press any key.\n\
-    2. Pick Enroll key from disk, the BENCH_EFI disk, then EFI, BOOT and bench-suite.der. Pick Continue, then Yes.\n\
+    1. Restart with the stick in and Secure Boot on. A blue box says Verification failed: press Enter, then any key before the 10 second count ends.\n\
+    2. Pick Enroll key from disk, then BENCH_EFI, EFI, BOOT and bench-suite.der. Pick Continue, then Yes.\n\
     3. Pick Reboot. The stick now starts on this PC with Secure Boot on.";
 
 impl SecureBoot {

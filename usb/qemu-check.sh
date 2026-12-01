@@ -212,16 +212,30 @@ wait_report() {
 
 field() { grep -o "$2=[^ ]*" "$out/$1-report.txt" | cut -d= -f2; }
 
+modal_span() {
+    python3 - "$1" <<'EOF'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+ys = [y for y in range(90, 760) if im.getpixel((425, y)) == (23, 25, 29)]
+print(ys[0], ys[-1]) if ys else sys.exit(1)
+EOF
+}
+
 settings_toggle() {
     taskbar suite
     sleep 2
     at 1047 58
     sleep 2
     shot 10-settings-before
-    at ${KEEP_X:-437} ${KEEP_Y:-327}
+    local top bottom span
+    span=$(modal_span "$out/10-settings-before.png") || { say "no settings dialog on screen"; exit 1; }
+    read -r top bottom <<<"$span"
+    say "settings dialog from y $top to $bottom"
+    at ${KEEP_X:-437} ${KEEP_Y:-$((top + 47))}
     sleep 1
     shot 11-settings-after
-    at ${DONE_X:-790} ${DONE_Y:-494}
+    at ${DONE_X:-790} ${DONE_Y:-$((bottom - 20))}
     sleep 40
 }
 
