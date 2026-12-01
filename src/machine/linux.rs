@@ -10,18 +10,18 @@ const X86_FEATURES: [(&str, &str); 7] = [
     ("avx512_fp16", "AVX-512 FP16"),
     ("amx_tile", "AMX"),
 ];
-const ARM_FEATURES: [(&str, &str); 5] =
-    [("asimd", "NEON"), ("asimddp", "dot product"), ("i8mm", "I8MM"), ("bf16", "BF16"), ("sve", "SVE")];
+const ARM_FEATURES: [(&str, &str); 5] = [
+    ("asimd", "NEON"),
+    ("asimddp", "dot product"),
+    ("i8mm", "I8MM"),
+    ("bf16", "BF16"),
+    ("sve", "SVE"),
+];
 const SKIPPED_DISKS: [&str; 5] = ["loop", "ram", "zram", "dm-", "md"];
 
 pub fn facts(src: &dyn Source) -> Facts {
     let mounts = src.read("/proc/mounts").unwrap_or_default();
-    Facts {
-        cpu: cpu(src),
-        ram: ram(src),
-        net: net(src),
-        disks: disks(src, &mounts),
-    }
+    Facts { cpu: cpu(src), ram: ram(src), net: net(src), disks: disks(src, &mounts) }
 }
 
 fn field<'a>(block: &'a str, key: &str) -> Option<&'a str> {
@@ -56,8 +56,10 @@ pub fn cpu(src: &dyn Source) -> Cpu {
         .unwrap_or("")
         .split_whitespace()
         .collect();
-    let table: &[(&str, &str)] = if field(first, "flags").is_some() { &X86_FEATURES } else { &ARM_FEATURES };
-    let features = table.iter().filter(|(f, _)| flags.contains(f)).map(|(_, l)| l.to_string()).collect();
+    let table: &[(&str, &str)] =
+        if field(first, "flags").is_some() { &X86_FEATURES } else { &ARM_FEATURES };
+    let features =
+        table.iter().filter(|(f, _)| flags.contains(f)).map(|(_, l)| l.to_string()).collect();
     let listed_mhz = field(first, "cpu MHz").and_then(|m| m.parse::<f64>().ok()).map(|m| m as u32);
     let base_mhz = khz(src, "base_frequency");
     let max_mhz = khz(src, "cpuinfo_max_freq").or(listed_mhz.filter(|_| base_mhz.is_none()));
@@ -169,7 +171,10 @@ pub fn wireless_quality(text: &str, iface: &str) -> Option<u8> {
 
 pub fn net(src: &dyn Source) -> Vec<Iface> {
     let addresses = src.addresses();
-    let wifi = src.run("nmcli", &["-t", "-f", "ACTIVE,SSID,SIGNAL,DEVICE", "device", "wifi", "list", "--rescan", "no"]);
+    let wifi = src.run(
+        "nmcli",
+        &["-t", "-f", "ACTIVE,SSID,SIGNAL,DEVICE", "device", "wifi", "list", "--rescan", "no"],
+    );
     let wifi = nmcli_wifi(&wifi.unwrap_or_default());
     let wireless = src.read("/proc/net/wireless").unwrap_or_default();
     src.list("/sys/class/net")
@@ -177,7 +182,8 @@ pub fn net(src: &dyn Source) -> Vec<Iface> {
         .filter(|n| src.link(&format!("/sys/class/net/{n}/device")).is_some())
         .map(|name| {
             let base = format!("/sys/class/net/{name}");
-            let state = src.read(&format!("{base}/operstate")).unwrap_or_default().trim().to_string();
+            let state =
+                src.read(&format!("{base}/operstate")).unwrap_or_default().trim().to_string();
             let up = state == "up";
             let is_wifi = src.exists(&format!("{base}/wireless"));
             let speed_mbps = src
@@ -194,7 +200,11 @@ pub fn net(src: &dyn Source) -> Vec<Iface> {
                     .collect(),
                 wifi: is_wifi,
                 up,
-                state: if state.is_empty() || state == "unknown" { "unknown".into() } else { state },
+                state: if state.is_empty() || state == "unknown" {
+                    "unknown".into()
+                } else {
+                    state
+                },
                 speed_mbps,
                 ssid: joined.map(|(_, s, _)| s.clone()),
                 signal: joined.map(|(_, _, q)| *q).or_else(|| wireless_quality(&wireless, &name)),
@@ -230,7 +240,8 @@ pub fn mounts_of(mounts: &str, disk: &str) -> Vec<String> {
             let dev = w.next()?.strip_prefix("/dev/")?;
             let at = w.next()?;
             let part = dev.strip_prefix(disk)?;
-            let own = part.is_empty() || part.trim_start_matches('p').chars().all(|c| c.is_ascii_digit());
+            let own =
+                part.is_empty() || part.trim_start_matches('p').chars().all(|c| c.is_ascii_digit());
             own.then(|| at.replace("\\040", " "))
         })
         .collect();
@@ -249,7 +260,9 @@ pub fn disks(src: &dyn Source, mounts: &str) -> Vec<Disk> {
                 return None;
             }
             let path = src.link(&format!("{base}/device")).unwrap_or_default();
-            let read = |f: &str| src.read(&format!("{base}/device/{f}")).unwrap_or_default().trim().to_string();
+            let read = |f: &str| {
+                src.read(&format!("{base}/device/{f}")).unwrap_or_default().trim().to_string()
+            };
             let model = [read("vendor"), read("model")]
                 .into_iter()
                 .filter(|s| !s.is_empty() && s != "ATA")
@@ -311,7 +324,8 @@ mod tests {
 
     #[test]
     fn the_desktop_disks_carry_bus_model_and_mounts_and_skip_empty_card_slots() {
-        let d = disks(&Fixture::new("desktop"), &Fixture::new("desktop").read("/proc/mounts").unwrap());
+        let d =
+            disks(&Fixture::new("desktop"), &Fixture::new("desktop").read("/proc/mounts").unwrap());
         let nvme = d.iter().find(|d| d.name == "nvme0n1").unwrap();
         assert_eq!(nvme.bus, "NVMe");
         assert_eq!(nvme.model, "Samsung SSD 9100 PRO 4TB");

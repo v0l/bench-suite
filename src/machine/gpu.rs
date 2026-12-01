@@ -89,7 +89,9 @@ impl Verdict {
         match self {
             Verdict::Cuda => "the apps will use: CUDA".into(),
             Verdict::Wgpu(b) => format!("the apps will use: wgpu ({b})"),
-            Verdict::WgpuSpare(b) => format!("wgpu ({b}) sees it, but the apps pick a stronger card first"),
+            Verdict::WgpuSpare(b) => {
+                format!("wgpu ({b}) sees it, but the apps pick a stronger card first")
+            }
             Verdict::CoveredByCuda => "the apps use CUDA on this machine instead".into(),
             Verdict::None(why) => format!("no usable GPU: {why}"),
         }
@@ -166,7 +168,11 @@ impl Gpus {
             }
         }
         if out.is_empty() {
-            out.push(Device { name: "no GPU found".into(), facts: Vec::new(), verdict: Verdict::None(why) });
+            out.push(Device {
+                name: "no GPU found".into(),
+                facts: Vec::new(),
+                verdict: Verdict::None(why),
+            });
         }
         out
     }
@@ -175,7 +181,9 @@ impl Gpus {
         if self.safe_graphics() {
             return "safe graphics is on, so the NVIDIA driver is not loaded. Restart and pick the default entry to use the card.".into();
         }
-        if self.cuda_library && let Err(e) = &self.cuda {
+        if self.cuda_library
+            && let Err(e) = &self.cuda
+        {
             return format!("the NVIDIA driver is installed but CUDA did not start ({e})");
         }
         if self.nvidia_module == Some(false) && self.kernel_driver.is_none() && self.cuda_library {
@@ -187,7 +195,11 @@ impl Gpus {
     pub fn summary(&self) -> String {
         let devices = self.devices();
         match devices.iter().find(|d| d.verdict.usable()) {
-            Some(d) => format!("{}: {}", short(&d.name), d.verdict.text().trim_start_matches("the apps will use: ")),
+            Some(d) => format!(
+                "{}: {}",
+                short(&d.name),
+                d.verdict.text().trim_start_matches("the apps will use: ")
+            ),
             None => "no usable GPU".into(),
         }
     }
@@ -204,7 +216,9 @@ impl Gpus {
             ),
             (
                 "NVRTC",
-                self.nvrtc.map_or("not found, CUDA kernels cannot be built".into(), |v| format!("{} found", version(v))),
+                self.nvrtc.map_or("not found, CUDA kernels cannot be built".into(), |v| {
+                    format!("{} found", version(v))
+                }),
             ),
         ];
         if let Some(k) = &self.kernel_driver {
@@ -344,7 +358,8 @@ fn adapters() -> Vec<Adapter> {
                 driver,
                 max_buffer: a.limits().max_buffer_size,
                 subgroup: (info.subgroup_min_size, info.subgroup_max_size),
-                subgroups: features.contains(wgpu::Features::SUBGROUP) && info.subgroup_min_size > 0,
+                subgroups: features.contains(wgpu::Features::SUBGROUP)
+                    && info.subgroup_min_size > 0,
                 coop_matrix: coop,
                 shader_f16: features.contains(wgpu::Features::SHADER_F16),
             }
@@ -421,7 +436,10 @@ pub mod tests {
         assert_eq!(d[0].facts[1].1, "sm_120, 188 SMs");
         assert!(matches!(d[2].verdict, Verdict::None(_)));
         assert!(d[2].verdict.text().contains("llvmpipe is a software renderer"));
-        assert_eq!(workstation().summary(), "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition: CUDA");
+        assert_eq!(
+            workstation().summary(),
+            "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition: CUDA"
+        );
     }
 
     #[test]
@@ -440,13 +458,25 @@ pub mod tests {
     fn safe_graphics_is_named_as_the_reason_and_shown_in_the_stack() {
         let g = virtio("safe");
         assert!(g.devices()[0].verdict.text().contains("safe graphics is on"));
-        assert!(g.stack().iter().any(|(k, v)| *k == "boot entry" && v.starts_with("safe graphics: on")));
+        assert!(
+            g.stack().iter().any(|(k, v)| *k == "boot entry" && v.starts_with("safe graphics: on"))
+        );
     }
 
     #[test]
     fn without_cuda_the_discrete_card_is_picked_before_the_integrated_one() {
-        let amd = Adapter { name: "AMD Radeon RX 7900".into(), kind: "DiscreteGpu".into(), vendor: 0x1002, ..llvmpipe() };
-        let intel = Adapter { name: "Intel UHD 770".into(), kind: "IntegratedGpu".into(), vendor: 0x8086, ..llvmpipe() };
+        let amd = Adapter {
+            name: "AMD Radeon RX 7900".into(),
+            kind: "DiscreteGpu".into(),
+            vendor: 0x1002,
+            ..llvmpipe()
+        };
+        let intel = Adapter {
+            name: "Intel UHD 770".into(),
+            kind: "IntegratedGpu".into(),
+            vendor: 0x8086,
+            ..llvmpipe()
+        };
         let g = Gpus { adapters: vec![intel, amd], ..Gpus::default() };
         let d = g.devices();
         assert_eq!(d[0].name, "AMD Radeon RX 7900");
@@ -456,7 +486,11 @@ pub mod tests {
 
     #[test]
     fn a_cuda_start_failure_is_the_reason_when_nothing_else_works() {
-        let g = Gpus { cuda_library: true, cuda: Err("CUDA_ERROR_NO_DEVICE".into()), ..Gpus::default() };
+        let g = Gpus {
+            cuda_library: true,
+            cuda: Err("CUDA_ERROR_NO_DEVICE".into()),
+            ..Gpus::default()
+        };
         let d = g.devices();
         assert_eq!(d[0].name, "no GPU found");
         assert!(d[0].verdict.text().contains("CUDA did not start (CUDA_ERROR_NO_DEVICE)"));
@@ -464,7 +498,10 @@ pub mod tests {
 
     #[test]
     fn the_boot_entry_and_kernel_driver_are_read_from_proc() {
-        assert_eq!(graphics_entry("quiet bench.graphics=safe module_blacklist=nvidia"), Some("safe".into()));
+        assert_eq!(
+            graphics_entry("quiet bench.graphics=safe module_blacklist=nvidia"),
+            Some("safe".into())
+        );
         assert_eq!(graphics_entry("quiet"), None);
         let v = "NVRM version: NVIDIA UNIX Open Kernel Module for x86_64  580.95.05  Release Build  (dvs-builder@U16-I1-N08-12-1)  Tue Sep 30 2025\nGCC version:  gcc version 14.2.0\n";
         assert_eq!(kernel_driver(v), Some("NVIDIA 580.95.05".into()));

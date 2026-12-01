@@ -126,7 +126,8 @@ pub fn parse(json: &str) -> Facts {
     let r: Report = serde_json::from_str(json).unwrap_or_default();
     let cpu = r.cpu.unwrap_or_default();
     let os = r.os.unwrap_or_default();
-    let swap_total = os.total_virtual_memory_size.saturating_sub(os.total_visible_memory_size) << 10;
+    let swap_total =
+        os.total_virtual_memory_size.saturating_sub(os.total_visible_memory_size) << 10;
     let swap_used = os
         .total_virtual_memory_size
         .saturating_sub(os.free_virtual_memory)
@@ -172,7 +173,11 @@ pub fn parse(json: &str) -> Facts {
                 name: format!("disk {}", d.index),
                 model: d.model.trim().to_string(),
                 size: d.size,
-                bus: if d.interface_type == "SCSI" { "NVMe or SATA".into() } else { d.interface_type.clone() },
+                bus: if d.interface_type == "SCSI" {
+                    "NVMe or SATA".into()
+                } else {
+                    d.interface_type.clone()
+                },
                 removable: d.media_type.contains("Removable") || d.media_type.contains("External"),
                 mounts,
             }
@@ -249,7 +254,9 @@ mod tests {
 
     #[test]
     fn a_single_adapter_or_none_still_parses() {
-        let f = parse(r#"{"net":{"Name":"Wi-Fi","Status":"Up","LinkSpeed":"866.7 Mbps","MediaType":"Native 802.11"},"ip":null,"wlan":"    Name                   : Wi-Fi\n    SSID                   : bench\n    Signal                 : 88%\n"}"#);
+        let f = parse(
+            r#"{"net":{"Name":"Wi-Fi","Status":"Up","LinkSpeed":"866.7 Mbps","MediaType":"Native 802.11"},"ip":null,"wlan":"    Name                   : Wi-Fi\n    SSID                   : bench\n    Signal                 : 88%\n"}"#,
+        );
         assert_eq!(f.net.len(), 1);
         assert!(f.net[0].wifi);
         assert_eq!(f.net[0].speed_mbps, Some(867));

@@ -1619,7 +1619,11 @@ mod tests {
                         "mount and unmount in disks",
                     ]);
                 } else {
-                    want.extend(["the apps will use: cuda", "sm_120, 188 sms", "libcuda, cuda 13.0"]);
+                    want.extend([
+                        "the apps will use: cuda",
+                        "sm_120, 188 sms",
+                        "libcuda, cuda 13.0",
+                    ]);
                 }
                 for w in want {
                     assert!(text.contains(w), "{name} {size:?}: no {w:?} in {text}");
@@ -1637,8 +1641,8 @@ mod tests {
 
     #[test]
     fn copy_as_text_puts_the_whole_report_on_the_clipboard() {
-        use egui_kittest::kittest::Queryable;
         use crate::machine::gpu::tests::virtio;
+        use egui_kittest::kittest::Queryable;
         let mut h = render(system_hub(virtio("safe"), true), [1280.0, 800.0]);
         h.state_mut().gpu = "bench-suite: gpu llvmpipe | backend Vulkan".into();
         h.get_by_label("copy as text").click();
@@ -1653,7 +1657,15 @@ mod tests {
                 _ => None,
             })
             .expect("nothing copied");
-        for want in ["CPU\n", "GPU\n", "RAM\n", "NET\n", "DISKS\n", "safe graphics", "launcher   gpu llvmpipe"] {
+        for want in [
+            "CPU\n",
+            "GPU\n",
+            "RAM\n",
+            "NET\n",
+            "DISKS\n",
+            "safe graphics",
+            "launcher   gpu llvmpipe",
+        ] {
             assert!(copied.contains(want), "no {want:?} in {copied}");
         }
     }

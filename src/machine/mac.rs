@@ -24,7 +24,8 @@ pub fn facts(src: &dyn Source) -> Facts {
     let disks = src.run("diskutil", &["info", "-all"]).unwrap_or_default();
     let mut net = interfaces(&ifconfig, &ports);
     if let Some(wifi) = net.iter_mut().find(|i| i.wifi && i.up)
-        && let Some(ssid) = src.run("ipconfig", &["getsummary", &wifi.name]).and_then(|t| summary_ssid(&t))
+        && let Some(ssid) =
+            src.run("ipconfig", &["getsummary", &wifi.name]).and_then(|t| summary_ssid(&t))
     {
         wifi.ssid = Some(ssid);
     }
@@ -106,7 +107,10 @@ pub fn available(vm_stat: &str) -> u64 {
             .find_map(|l| l.strip_prefix(key)?.trim().trim_end_matches('.').parse::<u64>().ok())
             .unwrap_or(0)
     };
-    (pages("Pages free:") + pages("Pages inactive:") + pages("Pages speculative:") + pages("Pages purgeable:"))
+    (pages("Pages free:")
+        + pages("Pages inactive:")
+        + pages("Pages speculative:")
+        + pages("Pages purgeable:"))
         * page
 }
 
@@ -156,7 +160,8 @@ pub fn interfaces(ifconfig: &str, ports: &str) -> Vec<Iface> {
                 cur.state = if cur.up { "up".into() } else { "down".into() };
             }
             ["inet", ip, "netmask", mask, ..] => {
-                let bits = u32::from_str_radix(mask.trim_start_matches("0x"), 16).map_or(0, |m| m.count_ones());
+                let bits = u32::from_str_radix(mask.trim_start_matches("0x"), 16)
+                    .map_or(0, |m| m.count_ones());
                 cur.addresses.push(format!("{ip}/{bits}"));
             }
             ["inet6", ip, "prefixlen", len, rest @ ..]
@@ -167,7 +172,9 @@ pub fn interfaces(ifconfig: &str, ports: &str) -> Vec<Iface> {
             ["media:", rest @ ..] => {
                 let speed = rest.iter().find_map(|m| {
                     let m = m.trim_start_matches('(');
-                    m.strip_suffix("baseT").or(m.strip_suffix("baseTX")).and_then(|n| n.parse::<u32>().ok())
+                    m.strip_suffix("baseT")
+                        .or(m.strip_suffix("baseTX"))
+                        .and_then(|n| n.parse::<u32>().ok())
                 });
                 if let Some(s) = speed {
                     cur.speed_mbps = Some(s);
@@ -191,7 +198,9 @@ pub fn diskutil(text: &str) -> Vec<Disk> {
     let blocks: Vec<&str> = text.split("**********").collect();
     for b in &blocks {
         let field = |k: &str| {
-            b.lines().find_map(|l| l.trim().strip_prefix(k)?.trim_start().strip_prefix(':').map(str::trim))
+            b.lines().find_map(|l| {
+                l.trim().strip_prefix(k)?.trim_start().strip_prefix(':').map(str::trim)
+            })
         };
         let Some(id) = field("Device Identifier") else { continue };
         if field("Whole") != Some("Yes") || field("Virtual") == Some("Yes") {
@@ -219,7 +228,9 @@ pub fn diskutil(text: &str) -> Vec<Disk> {
         .iter()
         .filter_map(|b| {
             let field = |k: &str| {
-                b.lines().find_map(|l| l.trim().strip_prefix(k)?.trim_start().strip_prefix(':').map(str::trim))
+                b.lines().find_map(|l| {
+                    l.trim().strip_prefix(k)?.trim_start().strip_prefix(':').map(str::trim)
+                })
             };
             let at = field("Mount Point")?;
             let from = field("APFS Physical Store").or(field("Part of Whole"))?;
@@ -228,7 +239,8 @@ pub fn diskutil(text: &str) -> Vec<Disk> {
         .collect();
     for d in &mut out {
         for (from, at) in &stores {
-            let owner = from.strip_prefix(&d.name).is_some_and(|r| r.is_empty() || r.starts_with('s'));
+            let owner =
+                from.strip_prefix(&d.name).is_some_and(|r| r.is_empty() || r.starts_with('s'));
             let public = at == "/" || at.starts_with("/Volumes/");
             if owner && public && !d.mounts.contains(at) {
                 d.mounts.push(at.clone());

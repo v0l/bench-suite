@@ -185,7 +185,7 @@ pub fn clock(mhz: u32) -> String {
 }
 
 pub fn speed(mbps: u32) -> String {
-    if mbps >= 1000 && mbps % 1000 == 0 {
+    if mbps >= 1000 && mbps.is_multiple_of(1000) {
         format!("{} Gb/s", mbps / 1000)
     } else if mbps >= 1000 {
         format!("{:.1} Gb/s", mbps as f64 / 1000.0)
@@ -283,7 +283,8 @@ impl Report<'_> {
         if let Some(c) = f.cpu.clock_text() {
             line(&mut out, "clock", &c);
         }
-        let features = if f.cpu.features.is_empty() { "none".into() } else { f.cpu.features.join(" ") };
+        let features =
+            if f.cpu.features.is_empty() { "none".into() } else { f.cpu.features.join(" ") };
         line(&mut out, "features", &features);
         if let Some(l) = f.cpu.load {
             line(&mut out, "load", &format!("{l:.0}%"));
@@ -306,12 +307,14 @@ impl Report<'_> {
             line(&mut out, "none", "no network interfaces");
         }
         for i in &f.net {
-            let addr = if i.addresses.is_empty() { "no address".into() } else { i.addresses.join(" ") };
+            let addr =
+                if i.addresses.is_empty() { "no address".into() } else { i.addresses.join(" ") };
             line(&mut out, &i.name, &format!("{}, {}, {addr}", i.kind(), i.link_text()));
         }
         out.push_str("\nDISKS\n");
         for d in &f.disks {
-            let mounts = if d.mounts.is_empty() { "not mounted".into() } else { d.mounts.join(" ") };
+            let mounts =
+                if d.mounts.is_empty() { "not mounted".into() } else { d.mounts.join(" ") };
             line(&mut out, &d.name, &format!("{}, {}, {mounts}", d.model, d.summary()));
         }
         out
@@ -416,7 +419,9 @@ pub mod fixture {
     impl Fixture {
         pub fn new(name: &str) -> Fixture {
             Fixture {
-                root: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/machine").join(name),
+                root: PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                    .join("tests/fixtures/machine")
+                    .join(name),
             }
         }
 
@@ -432,7 +437,9 @@ pub mod fixture {
 
         fn list(&self, dir: &str) -> Vec<String> {
             let mut names: Vec<String> = std::fs::read_dir(self.path(dir))
-                .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+                .map(|d| {
+                    d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()
+                })
                 .unwrap_or_default();
             names.sort();
             names

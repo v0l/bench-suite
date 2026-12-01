@@ -16,8 +16,12 @@ pub enum SystemAct {
 impl System {
     pub fn report(&self, launcher_gpu: &str) -> String {
         let empty = Facts::default();
-        Report { facts: self.facts.as_ref().unwrap_or(&empty), gpus: self.gpus.as_ref(), launcher_gpu }
-            .text()
+        Report {
+            facts: self.facts.as_ref().unwrap_or(&empty),
+            gpus: self.gpus.as_ref(),
+            launcher_gpu,
+        }
+        .text()
     }
 
     pub fn show(&mut self, ui: &mut Ui, disks_tab: bool) -> Vec<SystemAct> {
@@ -38,7 +42,9 @@ impl System {
         ui.add_space(4.0);
         let summary = self.gpus.as_ref().map(Gpus::summary);
         match &summary {
-            Some(s) if s == "no usable GPU" => note(ui, "The GPU tools will run on the CPU here.", WARN),
+            Some(s) if s == "no usable GPU" => {
+                note(ui, "The GPU tools will run on the CPU here.", WARN)
+            }
             Some(s) => {
                 Line::new().legend("gpu apps use").measured(s.clone()).size(11.0).wrapped(ui);
             }
@@ -104,9 +110,11 @@ impl System {
                 ui.add_space(6.0);
                 for (k, v) in gpus.stack() {
                     let tint = if k == "boot entry" && gpus.safe_graphics() { WARN } else { VALUE };
-                    Line::new()
-                        .legend(k)
-                        .hanging(ui, LABEL_W + 8.0, Line::new().value(v).tint(tint).size(11.0));
+                    Line::new().legend(k).hanging(
+                        ui,
+                        LABEL_W + 8.0,
+                        Line::new().value(v).tint(tint).size(11.0),
+                    );
                 }
             },
         );
@@ -145,7 +153,11 @@ fn cpu_card(ui: &mut Ui, f: &Facts) {
         if let Some(c) = f.cpu.clock_text() {
             reading(ui, "clock", c);
         }
-        let features = if f.cpu.features.is_empty() { "none listed".into() } else { f.cpu.features.join(", ") };
+        let features = if f.cpu.features.is_empty() {
+            "none listed".into()
+        } else {
+            f.cpu.features.join(", ")
+        };
         reading(ui, "features", features);
         if let Some(l) = f.cpu.load {
             meter(ui, "load", l / 100.0, format!("{l:.0}%"));
@@ -210,7 +222,8 @@ fn disks_card(ui: &mut Ui, f: &Facts, disks_tab: bool) -> bool {
                 ui.add_space(4.0);
             }
             Line::new().value(d.model.clone()).size(11.0).gap(8.0).note(d.summary()).wrapped(ui);
-            let mounts = if d.mounts.is_empty() { "not mounted".into() } else { d.mounts.join("  ") };
+            let mounts =
+                if d.mounts.is_empty() { "not mounted".into() } else { d.mounts.join("  ") };
             Line::new().note(format!("{}: {mounts}", d.name)).size(10.5).wrapped(ui);
         }
         if disks_tab {
