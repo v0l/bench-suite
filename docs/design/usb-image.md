@@ -579,6 +579,8 @@ secure boot: shim, systemd-boot and the UKI are signed; users enrol EFI/BOOT/ben
 ![the enrol steps at phone width](usb-image/sb-settings-not-enrolled-390x844.png)
 ![Settings over the System tab at phone width](usb-image/sb-settings-over-system-390x844.png)
 
+**With the real key (#1702).** Built on 1 Dec 2026 with the release key `CN=Bench Suite Secure Boot` (SHA256 `62:BE:C7:B4:EE:68:AE:A7:3C:FB:C8:A1:2F:71:A4:A2:7B:2C:F8:4E:46:F9:2D:83:15:84:0E:DE:4A:2F:0A:A5`, SHA1 `3F:20:D4:06:7B:A7:2D:82:DD:00:90:B9:AD:03:90:03:EB:99:9A:5C`, the one MokManager's View key 0 shows). `usb/sb-check.sh` passed all seven boots with that certificate enrolled through MokManager (first frame 6.1 s after enrolment, the kernel loads `Bench Suite Secure Boot: 4a75da2c...` from MokListRT), and `usb/qemu-check.sh` passed both entries (7.7 s default, 9.1 s safe). The image was written to a 16 GB test stick in place: new ESP and root, the old `BENCH_DATA` shrunk by 3,936 sectors with `resize2fs` to fit the larger root, and its 466 files read back with the same SHA256.
+
 **Hand checks on real hardware.** One photo per step.
 
 1. A PC with Secure Boot on and Microsoft's third party CA allowed (most desktops and laptops): the blue "Verification failed" box, then MokManager. Enrol from disk as in section 7; after Reboot the launcher comes up and Settings says "Secure Boot: on, key enrolled". Unplug and boot again: no blue screen.
