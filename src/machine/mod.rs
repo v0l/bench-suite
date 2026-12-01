@@ -318,6 +318,16 @@ impl Report<'_> {
     }
 }
 
+pub fn run_report() -> Option<i32> {
+    if std::env::args().nth(1).as_deref() != Some("--system-report") {
+        return None;
+    }
+    let facts = facts(Os::this(), &Live);
+    let gpus = gpu::probe(&Live);
+    print!("{}", Report { facts: &facts, gpus: Some(&gpus), launcher_gpu: "" }.text());
+    Some(0)
+}
+
 type FactsDone = (Facts, Instant);
 
 pub struct System {
