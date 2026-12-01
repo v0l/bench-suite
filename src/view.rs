@@ -57,6 +57,7 @@ impl eframe::App for Hub {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.reap(&ctx);
+        self.retry_when_online(&ctx);
         self.agent.poll();
         if let Some(said) = self.disks.poll(&ctx) {
             self.status = Some(said);
@@ -178,7 +179,8 @@ impl Hub {
                 }
                 ui.add_space(8.0);
                 let (note, tint) = self.header_note();
-                if ui.available_width() > 560.0 {
+                let needs = if self.offline() { 340.0 } else { 560.0 };
+                if ui.available_width() > needs {
                     Line::new().note(note).tint(tint).show(ui);
                     ui.add_space(8.0);
                 }
@@ -356,6 +358,9 @@ impl Hub {
     }
 
     fn header_note(&self) -> (String, Color32) {
+        if self.offline() {
+            return (crate::image::OFFLINE_NOTE.to_string(), WARN);
+        }
         if !self.checking()
             && let Some(e) = self.check_failure()
         {
@@ -1187,6 +1192,8 @@ mod tests {
             settings_open: false,
             gpu: String::new(),
             secure_boot: None,
+            network: crate::image::Network::default(),
+            online_since: None,
             work: std::sync::mpsc::channel(),
             agent: crate::agent::new(&ctx, false),
             reader: crate::docs::Reader::default(),
@@ -1309,6 +1316,27 @@ mod tests {
         };
         h.run_steps(4);
         h
+    }
+
+    #[test]
+    fn offline_on_the_stick_says_where_the_network_icon_is() {
+        let mut hub = hub();
+        hub.search.clear();
+        hub.network = crate::image::Network::fixed(crate::image::Connectivity::None);
+        let (note, tint) = hub.header_note();
+        assert_eq!(note, "offline: click the network icon in the taskbar");
+        assert_eq!(tint, WARN);
+        let h = render(hub, [1280.0, 800.0]);
+        let text = painted(&h);
+        assert!(text.contains("offline: click the network icon in the taskbar"), "{text}");
+        assert!(!text.contains("could not check"), "{text}");
+        assert!(text.contains("search tools"), "{text}");
+        assert_header_fits(&h, [1280.0, 800.0]);
+
+        let mut online = self::hub();
+        online.network = crate::image::Network::fixed(crate::image::Connectivity::Full);
+        assert_eq!(online.header_note().0, "not checked yet");
+        assert_eq!(self::hub().header_note().0, "not checked yet");
     }
 
     #[test]
