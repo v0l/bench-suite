@@ -17,6 +17,7 @@ enum Page {
     Tools,
     Agent,
     Disks,
+    System,
 }
 
 const PAGE: f32 = 20.0;
@@ -67,7 +68,9 @@ impl eframe::App for Hub {
             self.agent.open = false;
             self.reader.open = None;
             self.disks.open = true;
+            self.system.open = false;
         }
+        self.system.poll(&ctx);
         self.dropped(&ctx);
         let mut acts = Vec::new();
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F))
@@ -103,6 +106,16 @@ impl eframe::App for Hub {
                         .show(ui, |ui| disk_acts = self.disks.show(ui));
                 });
                 self.disks.apply(&ctx, disk_acts);
+                return;
+            }
+            if self.system.open {
+                let mut system_acts = Vec::new();
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    egui::Frame::NONE
+                        .inner_margin(egui::Margin::symmetric(PAGE as i8, 16))
+                        .show(ui, |ui| system_acts = self.system.show(ui, self.disks.available));
+                });
+                self.system_acts(&ctx, system_acts);
                 return;
             }
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -170,7 +183,7 @@ impl Hub {
                     ui.add_space(8.0);
                 }
                 let room = (ui.available_width() - 16.0).min(240.0);
-                if room < 120.0 || self.agent.open || self.disks.open {
+                if room < 120.0 || self.agent.open || self.disks.open || self.system.open {
                     return;
                 }
                 ui.scope(|ui| {
@@ -196,7 +209,7 @@ impl Hub {
             ui.label(job);
         });
         ui.add_space(6.0);
-        let crowded = self.disks.available && ui.available_width() < 470.0;
+        let crowded = ui.available_width() < 470.0;
         ui.horizontal(|ui| {
             self.page_tabs(ui);
             if crowded {
@@ -210,7 +223,7 @@ impl Hub {
             ui.add_space(6.0);
             ui.horizontal(|ui| self.narrow_buttons(ui, acts, checking));
         }
-        if !self.agent.open && !self.disks.open {
+        if !self.agent.open && !self.disks.open && !self.system.open {
             ui.add_space(6.0);
             let r = egui_bench::form::field(ui, &mut self.search, "search tools");
             let id = r.id;
@@ -236,6 +249,8 @@ impl Hub {
             Page::Agent
         } else if self.disks.open {
             Page::Disks
+        } else if self.system.open {
+            Page::System
         } else {
             Page::Tools
         };
@@ -249,12 +264,26 @@ impl Hub {
         if self.disks.available {
             pages.push((Page::Disks, "disks", None));
         }
+        pages.push((Page::System, "system", None));
         segments(ui, &mut page, &pages);
         if page != before {
             self.reader.open = None;
         }
         self.agent.open = page == Page::Agent;
         self.disks.open = page == Page::Disks;
+        self.system.open = page == Page::System;
+    }
+
+    fn system_acts(&mut self, ctx: &egui::Context, acts: Vec<crate::machine::SystemAct>) {
+        for act in acts {
+            match act {
+                crate::machine::SystemAct::Copy => ctx.copy_text(self.system.report(&self.gpu)),
+                crate::machine::SystemAct::OpenDisks => {
+                    self.system.open = false;
+                    self.disks.open = true;
+                }
+            }
+        }
     }
 
     fn suite_banner_wanted(&self) -> bool {
@@ -1162,6 +1191,7 @@ mod tests {
             agent: crate::agent::new(&ctx, false),
             reader: crate::docs::Reader::default(),
             disks: crate::disks::Disks::default(),
+            system: crate::machine::System::default(),
         }
     }
 
@@ -1266,14 +1296,17 @@ mod tests {
         if let egui_wgpu::WgpuSetup::CreateNew(new) = &mut setup {
             new.instance_descriptor.flags = egui_wgpu::wgpu::InstanceFlags::empty();
         }
-        let mut h = Harness::builder().with_size(size).wgpu_setup(setup).build_ui_state(
-            |ui, hub: &mut Hub| {
-                egui_bench::theme::install(ui.ctx());
-                egui_extras::install_image_loaders(ui.ctx());
-                eframe::App::ui(hub, ui, &mut eframe::Frame::_new_kittest());
-            },
-            hub,
-        );
+        let mut h = {
+            let _vulkan = crate::GPU_INSTANCE.lock().unwrap_or_else(|e| e.into_inner());
+            Harness::builder().with_size(size).wgpu_setup(setup).build_ui_state(
+                |ui, hub: &mut Hub| {
+                    egui_bench::theme::install(ui.ctx());
+                    egui_extras::install_image_loaders(ui.ctx());
+                    eframe::App::ui(hub, ui, &mut eframe::Frame::_new_kittest());
+                },
+                hub,
+            )
+        };
         h.run_steps(4);
         h
     }
@@ -1558,11 +1591,14 @@ mod tests {
     #[test]
     fn settings_show_secure_boot_and_the_enrol_steps_on_phone_and_desktop() {
         use crate::image::{Key, SecureBoot};
-        for (key, want) in
-            [(Key::Enrolled, "on, key enrolled"), (Key::NotEnrolled, "on, key not enrolled")]
-        {
+        use crate::machine::gpu::tests::virtio;
+        for (key, want, on_system) in [
+            (Key::Enrolled, "on, key enrolled", false),
+            (Key::NotEnrolled, "on, key not enrolled", false),
+            (Key::NotEnrolled, "on, key not enrolled", true),
+        ] {
             for size in [[1280.0, 800.0], [390.0, 844.0], [412.0, 900.0]] {
-                let mut shown = hub();
+                let mut shown = if on_system { system_hub(virtio("default"), true) } else { hub() };
                 shown.search.clear();
                 shown.settings_open = true;
                 shown.gpu = "bench-suite: gpu llvmpipe (LLVM 19.1.7, 256 bits) | backend Vulkan | type Cpu | driver llvmpipe Mesa 25.0.7".into();
@@ -1597,9 +1633,108 @@ mod tests {
                 let dir = std::env::var("BENCH_SHOTS")
                     .unwrap_or_else(|_| std::env::temp_dir().display().to_string());
                 image
-                    .save(format!("{dir}/secureboot-{key:?}-{}x{}.png", size[0], size[1]))
+                    .save(format!(
+                        "{dir}/secureboot-{key:?}{}-{}x{}.png",
+                        if on_system { "-system" } else { "" },
+                        size[0],
+                        size[1]
+                    ))
                     .unwrap();
             }
+        }
+    }
+
+    fn system_hub(gpus: crate::machine::Gpus, image: bool) -> Hub {
+        let mut shown = hub();
+        shown.search.clear();
+        shown.disks.available = image;
+        shown.system.open = true;
+        shown.system.facts = Some(crate::machine::tests::desktop_facts());
+        shown.system.gpus = Some(gpus);
+        shown
+    }
+
+    #[test]
+    fn the_system_tab_fits_phone_and_desktop() {
+        use crate::machine::gpu::tests::{virtio, workstation};
+        let cases = [("system", workstation(), false), ("system-vm-safe", virtio("safe"), true)];
+        for (name, gpus, image) in cases {
+            for size in [[1280.0, 800.0], [390.0, 844.0], [412.0, 900.0]] {
+                let mut h = render(system_hub(gpus.clone(), image), size);
+                let shot = h.render().unwrap();
+                let dir = std::env::var("BENCH_SHOTS")
+                    .unwrap_or_else(|_| std::env::temp_dir().display().to_string());
+                shot.save(format!("{dir}/{name}-{}x{}.png", size[0], size[1])).unwrap();
+                assert_header_fits(&h, size);
+                let tall = render(system_hub(gpus.clone(), image), [size[0], 3000.0]);
+                let text = painted(&tall);
+                let mut want = vec![
+                    "system",
+                    "copy as text",
+                    "amd ryzen threadripper 9960x 24-cores",
+                    "24 cores, 48 threads",
+                    "avx-512",
+                    "62.2 gib",
+                    "enp97s0",
+                    "10.100.2.34/24",
+                    "samsung ssd 9100 pro 4tb",
+                ];
+                if image {
+                    want.extend([
+                        "no usable gpu",
+                        "safe graphics is on",
+                        "llvmpipe",
+                        "mount and unmount in disks",
+                    ]);
+                } else {
+                    want.extend([
+                        "the apps will use: cuda",
+                        "sm_120, 188 sms",
+                        "libcuda, cuda 13.0",
+                    ]);
+                }
+                for w in want {
+                    assert!(text.contains(w), "{name} {size:?}: no {w:?} in {text}");
+                }
+                let screen = Rect::from_min_size(Pos2::ZERO, vec2(size[0], 3000.0));
+                for (t, rect, _) in header_labels_all(&tall) {
+                    assert!(
+                        rect.right() <= screen.right() + 0.5,
+                        "{name} {size:?}: {t:?} runs off the right edge {rect:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn copy_as_text_puts_the_whole_report_on_the_clipboard() {
+        use crate::machine::gpu::tests::virtio;
+        use egui_kittest::kittest::Queryable;
+        let mut h = render(system_hub(virtio("safe"), true), [1280.0, 800.0]);
+        h.state_mut().gpu = "bench-suite: gpu llvmpipe | backend Vulkan".into();
+        h.get_by_label("copy as text").click();
+        h.step();
+        let copied = h
+            .output()
+            .platform_output
+            .commands
+            .iter()
+            .find_map(|c| match c {
+                egui::OutputCommand::CopyText(t) => Some(t.clone()),
+                _ => None,
+            })
+            .expect("nothing copied");
+        for want in [
+            "CPU\n",
+            "GPU\n",
+            "RAM\n",
+            "NET\n",
+            "DISKS\n",
+            "safe graphics",
+            "launcher   gpu llvmpipe",
+        ] {
+            assert!(copied.contains(want), "no {want:?} in {copied}");
         }
     }
 }

@@ -9,6 +9,7 @@ mod guides;
 mod image;
 mod install;
 mod launcher;
+mod machine;
 mod page;
 mod skills;
 mod source;
@@ -16,7 +17,7 @@ mod system;
 mod view;
 
 fn main() -> eframe::Result<()> {
-    if let Some(code) = agent::run_helper() {
+    if let Some(code) = agent::run_helper().or_else(machine::run_report) {
         std::process::exit(code);
     }
     let mut viewport = egui::ViewportBuilder::default()

@@ -1,0 +1,9 @@
+1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+1: lo    inet6 ::1/128 scope host noprefixroute \       valid_lft forever preferred_lft forever
+2: enp97s0    inet 10.100.2.34/24 brd 10.100.2.255 scope global dynamic noprefixroute enp97s0\       valid_lft 10211sec preferred_lft 8411sec
+2: enp97s0    inet 10.100.2.32/24 scope global secondary enp97s0\       valid_lft forever preferred_lft forever
+2: enp97s0    inet6 fd:200::32/64 scope global \       valid_lft forever preferred_lft forever
+2: enp97s0    inet6 fd:200::744b:a7ac:7295:3b48/64 scope global dynamic mngtmpaddr noprefixroute \       valid_lft 2591588sec preferred_lft 604388sec
+2: enp97s0    inet6 fe80::5083:4143:6133:b843/64 scope link \       valid_lft forever preferred_lft forever
+4: enp129s0np0    inet 10.100.50.1/30 brd 10.100.50.3 scope global enp129s0np0\       valid_lft forever preferred_lft forever
+4: enp129s0np0    inet6 fe80::609:73ff:fed1:1a1c/64 scope link proto kernel_ll \       valid_lft forever preferred_lft forever
