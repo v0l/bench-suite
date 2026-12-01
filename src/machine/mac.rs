@@ -1,6 +1,6 @@
 use super::{Cpu, Disk, Facts, Iface, Ram, Source};
 
-const SYSCTL_KEYS: [&str; 12] = [
+const SYSCTL_KEYS: [&str; 13] = [
     "-i",
     "machdep.cpu.brand_string",
     "hw.physicalcpu",
@@ -13,6 +13,7 @@ const SYSCTL_KEYS: [&str; 12] = [
     "hw.optional.avx2_0",
     "hw.optional.avx512f",
     "vm.swapusage",
+    "vm.loadavg",
 ];
 
 pub fn facts(src: &dyn Source) -> Facts {
@@ -54,14 +55,19 @@ pub fn cpu(sysctl: &str) -> Cpu {
             features.push(label.into());
         }
     }
+    let threads = num(sysctl, "hw.logicalcpu").unwrap_or(0) as u32;
+    let load = get(sysctl, "vm.loadavg")
+        .and_then(|l| l.trim_start_matches('{').split_whitespace().next()?.parse::<f32>().ok())
+        .filter(|_| threads > 0)
+        .map(|l| (100.0 * l / threads as f32).min(100.0));
     Cpu {
         model: get(sysctl, "machdep.cpu.brand_string").unwrap_or("unknown").to_string(),
         cores: num(sysctl, "hw.physicalcpu").unwrap_or(0) as u32,
-        threads: num(sysctl, "hw.logicalcpu").unwrap_or(0) as u32,
+        threads,
         base_mhz: None,
         max_mhz: num(sysctl, "hw.cpufrequency_max").map(|hz| (hz / 1_000_000) as u32),
         features,
-        load: None,
+        load,
         ticks: None,
     }
 }
@@ -243,6 +249,7 @@ mod tests {
         assert_eq!(f.cpu.model, "Apple M1 Pro");
         assert_eq!(f.cpu.cores_text(), "10 threads");
         assert_eq!(f.cpu.features, ["NEON"]);
+        assert_eq!(f.cpu.load.map(|l| l.round()), Some(28.0));
         assert_eq!(f.ram.total, 16 << 30);
         assert!(f.ram.available > 0 && f.ram.available < f.ram.total);
         assert_eq!(f.ram.swap_total, 8192 << 20);

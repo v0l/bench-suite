@@ -8,7 +8,7 @@ case $os in
     mac)
         ssh "$host" sysctl -i machdep.cpu.brand_string hw.physicalcpu hw.logicalcpu hw.memsize hw.cpufrequency_max \
             hw.optional.arm.FEAT_BF16 hw.optional.arm.FEAT_I8MM hw.optional.arm.FEAT_SME \
-            hw.optional.avx2_0 hw.optional.avx512f vm.swapusage >"$out/sysctl"
+            hw.optional.avx2_0 hw.optional.avx512f vm.swapusage vm.loadavg >"$out/sysctl"
         ssh "$host" vm_stat >"$out/vm_stat"
         ssh "$host" ifconfig >"$out/ifconfig"
         ssh "$host" diskutil info -all >"$out/diskutil"

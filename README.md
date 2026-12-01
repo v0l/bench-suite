@@ -53,6 +53,28 @@ package manager) is unpacked into the suite's data folder instead
 installed some other way, beside the launcher, in a folder listed in `BENCH_SUITE_TOOLS` or on
 `PATH`, is found and launched too, and its version is read with `--version` where the tool has one.
 
+## System tab
+
+The System tab shows this machine in plain words: the CPU (model, cores and threads, clock,
+the instruction sets the tools care about, load), RAM (with swap and ZRAM), each network
+interface (state, address, link speed, Wi-Fi network and signal) and each disk (model, size,
+bus, where it is mounted). On the USB image a key under Disks opens the Disks tab to mount one.
+
+The GPU card lists each device the way the GPU tools will see it, not the way the OS lists it.
+It asks the same libraries the tools load, the same way inference-bench does in
+`specrt::hardware::probe_idle` (`crates/specrt/src/hardware.rs` in v0l/inference-bench): `libcuda`
+through cudarc for NVIDIA cards, with the CUDA driver and NVRTC versions, and wgpu for the rest
+(backend, driver, largest buffer, subgroup size, cooperative matrix support). An NVIDIA card
+that CUDA drives is not listed a second time under Vulkan. Each device says what the apps will
+use, `CUDA` or `wgpu (Vulkan)`, or why there is no usable GPU, including the image's safe graphics
+entry (`bench.graphics=safe`), which keeps the NVIDIA driver off.
+
+"Copy as text" puts the whole report on the clipboard for a bug report, and
+`bench-suite --system-report` prints the same report without opening a window. The tab reads the
+system every 3 seconds only while it is open. The parsers are tested against files recorded from
+real machines in `tests/fixtures/machine` (`capture.sh` on Linux, `record-remote.sh` for macOS and
+Windows over ssh).
+
 ## Agent chat
 
 The Agent key in the header turns the window into a coding agent. Under Model it takes the
