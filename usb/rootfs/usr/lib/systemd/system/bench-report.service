@@ -6,6 +6,7 @@ After=var-lib-bench.mount home-bench.mount multi-user.target
 Type=oneshot
 ExecStart=/usr/lib/bench-suite/report
 SyslogIdentifier=bench-report
+ImportCredential=bench.check-modules
 
 [Install]
 WantedBy=multi-user.target

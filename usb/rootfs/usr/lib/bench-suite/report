@@ -16,3 +16,20 @@ span() {
         awk -F= '/Start/ { s = $2 } /Exit/ { e = $2 } END { if (e > s) printf "%.2f", (e - s) / 1000000; else printf "none" }'
 }
 echo "bench-report: disk=$disk_bytes part=$part_bytes fs=$fs_bytes home_bind=$home persist_file=$file keep=$keep grow_s=$(span bench-grow-data.service) growfs_s=$(span systemd-growfs@var-lib-bench.service)"
+sb=off
+mokutil --sb-state 2>/dev/null | grep -q 'SecureBoot enabled' && sb=on
+key=no-cert
+cert=/usr/share/bench-suite/secureboot/bench-suite.der
+if [ -f "$cert" ]; then
+    key=not-enrolled
+    mokutil --test-key "$cert" 2>/dev/null | grep -q 'already enrolled' && key=enrolled
+fi
+lockdown=$(sed -n 's/.*\[\(.*\)\].*/\1/p' /sys/kernel/security/lockdown 2>/dev/null)
+echo "bench-report: secureboot=$sb key=$key lockdown=${lockdown:-unknown}"
+if [ -n "${CREDENTIALS_DIRECTORY:-}" ] && [ -e "$CREDENTIALS_DIRECTORY/bench.check-modules" ]; then
+    for mod in nvidia nvidia_modeset nvidia_drm nvidia_uvm; do
+        result=$(modprobe "$mod" 2>&1 | tail -n1 | sed 's/.*: //')
+        echo "bench-report: module $mod signer=$(modinfo -F signer "$mod" 2>/dev/null | tr ' ' _) load=$(printf '%s' "${result:-ok}" | tr ' ' _)"
+    done
+    journalctl -k -b --no-pager -o cat | grep -iE 'nvidia|module verification|loading of|key was rejected|X.509|machine' | sed 's/^/bench-report: kernel /' | head -n 20
+fi

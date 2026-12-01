@@ -7,6 +7,7 @@
 #
 # --launcher puts a locally built bench-suite in the image instead of the pinned release.
 # --disks is the bench-disks helper; by default the one beside --launcher.
+# BENCH_SB_KEY and BENCH_SB_CERT (a path, or the PEM text itself) sign the boot chain for Secure Boot.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -42,6 +43,34 @@ rm -rf "$work"
 mkdir -p "$work" "$cache"
 root=$work/rootfs
 esp=$work/esp
+
+keys=$work/keys
+mkdir -p "$keys"
+chmod 0700 "$keys"
+trap 'rm -rf "$keys"' EXIT
+pem() {
+    local value=$1 dest=$2
+    if [[ $value == -----BEGIN* ]]; then
+        (umask 077 && printf '%s\n' "$value" >"$dest")
+    else
+        install -m 0600 "$value" "$dest"
+    fi
+}
+signed=0
+if [ -n "${BENCH_SB_KEY:-}" ] || [ -n "${BENCH_SB_CERT:-}" ]; then
+    [ -n "${BENCH_SB_KEY:-}" ] && [ -n "${BENCH_SB_CERT:-}" ] ||
+        { echo "set both BENCH_SB_KEY and BENCH_SB_CERT, or neither" >&2; exit 2; }
+    pem "$BENCH_SB_KEY" "$keys/sb.key"
+    pem "$BENCH_SB_CERT" "$keys/sb.crt"
+    openssl x509 -in "$keys/sb.crt" -outform DER -out "$keys/sb.der"
+    [ "$(openssl x509 -in "$keys/sb.crt" -noout -pubkey)" = "$(openssl pkey -in "$keys/sb.key" -pubout)" ] ||
+        { echo "BENCH_SB_KEY does not match BENCH_SB_CERT" >&2; exit 2; }
+    signed=1
+    export BENCH_SB_KEY_FILE=$keys/sb.key BENCH_SB_CERT_FILE=$keys/sb.crt
+    say "secure boot: signing with $(openssl x509 -in "$keys/sb.crt" -noout -subject)"
+else
+    say "secure boot: no BENCH_SB_KEY, the image is unsigned and needs Secure Boot off"
+fi
 
 packages=$(grep -v '^#' "$here/packages" | grep -v '^$' | paste -sd, -)
 nvidia_hook=()
@@ -153,6 +182,9 @@ chroot "$root" systemctl mask seatd.service getty@tty1.service 2>/dev/null || tr
 echo bench >"$root/etc/hostname"
 : >"$root/etc/machine-id"
 printf '%s\n' "version = \"$suite_tag\"" >>"$root/etc/bench-suite/image.toml"
+if [ $signed = 1 ]; then
+    install -D -m 0644 "$keys/sb.der" "$root/usr/share/bench-suite/secureboot/bench-suite.der"
+fi
 for forbidden in sudo openssh-server; do
     if chroot "$root" dpkg -s "$forbidden" >/dev/null 2>&1; then
         echo "$forbidden must not be in the image" >&2
@@ -169,7 +201,18 @@ rm -rf "${root:?}/boot"/* "$root/var/cache/apt"/*.bin "$root/var/lib/apt/lists"/
 
 say "uki"
 mkdir -p "$esp/EFI/BOOT" "$esp/EFI/Linux" "$esp/loader"
-cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi "$esp/EFI/BOOT/BOOTX64.EFI"
+install -m 0644 "$root/usr/lib/shim/shimx64.efi.signed" "$esp/EFI/BOOT/BOOTX64.EFI"
+install -m 0644 "$root/usr/lib/shim/mmx64.efi.signed" "$esp/EFI/BOOT/mmx64.efi"
+sdboot=$root/usr/lib/systemd/boot/efi/systemd-bootx64.efi
+uki=$esp/EFI/Linux/bench-suite-$suite_tag.efi
+sign_uki=()
+if [ $signed = 1 ]; then
+    sbsign --key "$keys/sb.key" --cert "$keys/sb.crt" --output "$esp/EFI/BOOT/grubx64.efi" "$sdboot"
+    install -m 0644 "$keys/sb.der" "$esp/EFI/BOOT/bench-suite.der"
+    sign_uki=(--signtool=sbsign --secureboot-private-key="$keys/sb.key" --secureboot-certificate="$keys/sb.crt")
+else
+    install -m 0644 "$sdboot" "$esp/EFI/BOOT/grubx64.efi"
+fi
 printf 'timeout 3\nconsole-mode keep\n' >"$esp/loader/loader.conf"
 cmdline="ro rootfstype=squashfs systemd.volatile=overlay console=tty1 console=ttyS0 quiet loglevel=3 systemd.show_status=error"
 nvidia_mods=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm,nvidia_peermem
@@ -185,8 +228,17 @@ ukify build \
     --os-release="@$root/usr/lib/os-release" \
     --uname="$kver" \
     --join-profile="$work/profile-safe.efi" \
-    --output="$esp/EFI/Linux/bench-suite-$suite_tag.efi"
-ukify inspect "$esp/EFI/Linux/bench-suite-$suite_tag.efi" | grep -A3 -E '^\.(profile|cmdline)'
+    "${sign_uki[@]}" \
+    --output="$uki"
+ukify inspect "$uki" | grep -A3 -E '^\.(profile|cmdline)'
+if [ $signed = 1 ]; then
+    for f in "$esp/EFI/BOOT/grubx64.efi" "$uki"; do
+        sbverify --cert "$keys/sb.crt" "$f"
+    done
+    say "secure boot: shim, systemd-boot and the UKI are signed; users enrol EFI/BOOT/bench-suite.der once"
+else
+    say "secure boot: UNSIGNED image, Secure Boot must be off in the firmware to boot it"
+fi
 
 say "data"
 bench_uid=$(chroot "$root" id -u bench)

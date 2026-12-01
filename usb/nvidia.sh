@@ -74,6 +74,18 @@ for ko in "$root$src"/kernel-open/*.ko; do
     install -m 0644 "$ko" "$root$dest/"
     in_root strip --strip-debug "$dest/$(basename "$ko")"
 done
+if [ -n "${BENCH_SB_KEY_FILE:-}" ]; then
+    say "sign the modules for Secure Boot"
+    sign_file=$(cd "$root" && ls usr/lib/linux-kbuild-*/scripts/sign-file | head -n1)
+    [ -n "$sign_file" ] || fail "no sign-file in linux-kbuild"
+    install -m 0600 "$BENCH_SB_KEY_FILE" "$work/sb.key"
+    trap 'rm -f "$work/sb.key"' EXIT
+    install -m 0644 "$BENCH_SB_CERT_FILE" "$work/sb.crt"
+    for ko in "$root$dest"/*.ko; do
+        in_root "/$sign_file" sha256 "$rel/sb.key" "$rel/sb.crt" "$dest/$(basename "$ko")"
+    done
+    rm -f "$work/sb.key"
+fi
 ls -l "$root$dest"
 
 say "keep the licence"
@@ -96,6 +108,12 @@ for mod in nvidia nvidia-modeset nvidia-drm nvidia-uvm; do
     got=$(in_root modinfo -k "$kver" -F vermagic "$mod")
     [ "$got" = "$want" ] || fail "$mod vermagic '$got', kernel '$want'"
     say "$mod vermagic $got"
+    if [ -n "${BENCH_SB_KEY_FILE:-}" ]; then
+        signer=$(in_root modinfo -k "$kver" -F signer "$mod")
+        want_signer=$(openssl x509 -in "$BENCH_SB_CERT_FILE" -noout -subject -nameopt multiline | sed -n 's/^ *commonName *= //p')
+        [ "$signer" = "$want_signer" ] || fail "$mod is signed by '$signer', want '$want_signer'"
+        say "$mod signed by $signer"
+    fi
 done
 modpath=$(in_root modinfo -k "$kver" -n nvidia)
 [[ $modpath == */updates/nvidia/nvidia.ko ]] || fail "modprobe finds nvidia at $modpath, not the module built here"

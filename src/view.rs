@@ -916,10 +916,11 @@ impl Hub {
             return;
         }
         let mut close = false;
+        let width = 420.0_f32.min(ctx.content_rect().width() - 48.0);
         let modal = egui::Modal::new(Id::unique("settings"))
             .backdrop_color(egui::Color32::from_black_alpha(150))
             .show(ctx, |ui| {
-                ui.set_width(420.0);
+                ui.set_width(width);
                 modal_title(ui, "Settings");
                 ui.checkbox(&mut self.keep_source, "keep source with every install");
                 note(
@@ -935,6 +936,13 @@ impl Hub {
                     "renderer",
                     self.gpu.trim_start_matches("bench-suite: gpu ").to_string(),
                 );
+                if let Some(sb) = self.secure_boot {
+                    reading(ui, "Secure Boot", sb.summary());
+                    if let Some(steps) = sb.steps() {
+                        ui.add_space(4.0);
+                        note(ui, steps, LEGEND);
+                    }
+                }
                 footer(ui, |ui| {
                     if ui.add(Key::new("done").outline(VALUE).min_width(120.0)).clicked() {
                         close = true;
@@ -1149,6 +1157,7 @@ mod tests {
             keep_source: false,
             settings_open: false,
             gpu: String::new(),
+            secure_boot: None,
             work: std::sync::mpsc::channel(),
             agent: crate::agent::new(&ctx, false),
             reader: crate::docs::Reader::default(),
@@ -1544,5 +1553,53 @@ mod tests {
         hub.search.clear();
         let h = render(hub, [1280.0, 800.0]);
         assert!(!header_labels(&h).iter().any(|(t, _, _)| t == "disks"));
+    }
+
+    #[test]
+    fn settings_show_secure_boot_and_the_enrol_steps_on_phone_and_desktop() {
+        use crate::image::{Key, SecureBoot};
+        for (key, want) in
+            [(Key::Enrolled, "on, key enrolled"), (Key::NotEnrolled, "on, key not enrolled")]
+        {
+            for size in [[1280.0, 800.0], [390.0, 844.0], [412.0, 900.0]] {
+                let mut shown = hub();
+                shown.search.clear();
+                shown.settings_open = true;
+                shown.gpu = "bench-suite: gpu llvmpipe (LLVM 19.1.7, 256 bits) | backend Vulkan | type Cpu | driver llvmpipe Mesa 25.0.7".into();
+                shown.secure_boot = Some(SecureBoot { on: true, key });
+                let mut h = render(shown, size);
+                let text = painted(&h);
+                assert!(text.contains("secure boot") && text.contains(want), "{size:?}: {text}");
+                assert_eq!(
+                    text.contains("enroll key from disk"),
+                    key == Key::NotEnrolled,
+                    "{size:?}: {text}"
+                );
+                let screen = Rect::from_min_size(Pos2::ZERO, size.into());
+                let modal = ["settings", "secure boot", "renderer", "done", "source on disk"];
+                let mut seen = 0;
+                for (t, rect, _) in header_labels_all(&h) {
+                    let in_modal = modal.contains(&t.as_str())
+                        || t.starts_with("on, key")
+                        || t.contains("enroll key from disk")
+                        || t.starts_with("llvmpipe");
+                    if !in_modal {
+                        continue;
+                    }
+                    seen += 1;
+                    assert!(
+                        screen.contains_rect(rect.shrink(0.5)),
+                        "{size:?}: {t:?} leaves the screen {rect:?}"
+                    );
+                }
+                assert!(seen >= 6, "{size:?}: only {seen} settings labels");
+                let image = h.render().unwrap();
+                let dir = std::env::var("BENCH_SHOTS")
+                    .unwrap_or_else(|_| std::env::temp_dir().display().to_string());
+                image
+                    .save(format!("{dir}/secureboot-{key:?}-{}x{}.png", size[0], size[1]))
+                    .unwrap();
+            }
+        }
     }
 }

@@ -122,6 +122,7 @@ pub struct Hub {
     pub keep_source: bool,
     pub settings_open: bool,
     pub gpu: String,
+    pub secure_boot: Option<crate::image::SecureBoot>,
     pub work: WorkChannel,
     pub agent: crate::agent::Page,
     pub reader: crate::docs::Reader,
@@ -131,6 +132,10 @@ pub struct Hub {
 impl Hub {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Hub {
         let gpu = crate::image::announce_gpu(cc.wgpu_render_state.as_ref());
+        let secure_boot = crate::image::SecureBoot::read();
+        if let Some(sb) = secure_boot {
+            sb.announce();
+        }
         egui_bench::install(&cc.egui_ctx);
         egui_extras::install_image_loaders(&cc.egui_ctx);
         install::sweep_self();
@@ -177,6 +182,7 @@ impl Hub {
                 .is_none_or(|v| v != "0"),
             settings_open: false,
             gpu,
+            secure_boot,
             work: std::sync::mpsc::channel(),
             reader: crate::docs::Reader::default(),
             disks: crate::disks::Disks::new(),

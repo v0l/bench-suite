@@ -2,6 +2,78 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 pub const CONFIG: &str = "/etc/bench-suite/image.toml";
+pub const SB_CERT: &str = "/usr/share/bench-suite/secureboot/bench-suite.der";
+const SB_VAR: &str = "/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    Enrolled,
+    NotEnrolled,
+    Unknown,
+    Unsigned,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SecureBoot {
+    pub on: bool,
+    pub key: Key,
+}
+
+pub const ENROL_STEPS: &str = "To keep Secure Boot on, enrol the bench suite key once on each PC:\n\
+    1. Restart with the stick in and Secure Boot on. A blue key management screen comes up: press any key.\n\
+    2. Pick Enroll key from disk, the BENCH_EFI disk, then EFI, BOOT and bench-suite.der. Pick Continue, then Yes.\n\
+    3. Pick Reboot. The stick now starts on this PC with Secure Boot on.";
+
+impl SecureBoot {
+    pub fn read() -> Option<SecureBoot> {
+        seed()?;
+        let var = std::fs::read(SB_VAR).ok();
+        let cert = Path::new(SB_CERT).exists();
+        let test = cert
+            .then(|| {
+                std::process::Command::new("mokutil").args(["--test-key", SB_CERT]).output().ok()
+            })
+            .flatten()
+            .map(|o| {
+                format!(
+                    "{}{}",
+                    String::from_utf8_lossy(&o.stdout),
+                    String::from_utf8_lossy(&o.stderr)
+                )
+            });
+        Some(SecureBoot::from_parts(var.as_deref(), cert, test.as_deref()))
+    }
+
+    pub fn from_parts(var: Option<&[u8]>, cert: bool, test_key: Option<&str>) -> SecureBoot {
+        let on = var.is_some_and(|v| v.len() >= 5 && v[4] == 1);
+        let key = match (cert, test_key) {
+            (false, _) => Key::Unsigned,
+            (true, Some(t)) if t.contains("is already enrolled") => Key::Enrolled,
+            (true, Some(t)) if t.contains("is not enrolled") => Key::NotEnrolled,
+            (true, _) => Key::Unknown,
+        };
+        SecureBoot { on, key }
+    }
+
+    pub fn summary(&self) -> String {
+        let state = if self.on { "on" } else { "off" };
+        let key = match self.key {
+            Key::Enrolled => "key enrolled",
+            Key::NotEnrolled => "key not enrolled",
+            Key::Unknown => "key unknown",
+            Key::Unsigned => "image not signed",
+        };
+        format!("{state}, {key}")
+    }
+
+    pub fn steps(&self) -> Option<&'static str> {
+        matches!(self.key, Key::NotEnrolled | Key::Unknown).then_some(ENROL_STEPS)
+    }
+
+    pub fn announce(&self) {
+        eprintln!("bench-suite: Secure Boot: {}", self.summary());
+    }
+}
 
 pub fn seed() -> Option<&'static Path> {
     static SEED: OnceLock<Option<PathBuf>> = OnceLock::new();
@@ -117,6 +189,27 @@ mod tests {
             not_executable.is_empty(),
             "the image or CI runs these directly, not executable in git: {}",
             not_executable.join("; ")
+        );
+    }
+
+    #[test]
+    fn secure_boot_reads_the_efi_variable_and_mokutil() {
+        let on = [6u8, 0, 0, 0, 1];
+        let off = [6u8, 0, 0, 0, 0];
+        let enrolled = SecureBoot::from_parts(
+            Some(&on),
+            true,
+            Some("/usr/share/bench-suite/secureboot/bench-suite.der is already enrolled\n"),
+        );
+        assert_eq!(enrolled.summary(), "on, key enrolled");
+        assert_eq!(enrolled.steps(), None);
+        let missing = SecureBoot::from_parts(Some(&off), true, Some("x.der is not enrolled\n"));
+        assert_eq!(missing.summary(), "off, key not enrolled");
+        assert!(missing.steps().unwrap().contains("Enroll key from disk"));
+        assert_eq!(SecureBoot::from_parts(None, false, None).summary(), "off, image not signed");
+        assert_eq!(
+            SecureBoot::from_parts(Some(&on[..4]), true, None).summary(),
+            "off, key unknown"
         );
     }
 

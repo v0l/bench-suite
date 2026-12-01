@@ -59,3 +59,8 @@ libstdc++6
 libgcc-s1
 ca-certificates
 linux-image-amd64
+shim-signed
+shim-helpers-amd64-signed
+systemd-boot
+systemd-boot-efi
+mokutil
