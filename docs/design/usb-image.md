@@ -535,3 +535,53 @@ The release asset is 1.21 GiB, 0.59 GiB under the 1.8 GiB limit. Most of the 64 
 5. Move the bench stick to a second PC with the same USB disk plugged in: the disk mounts at the same folder with no click.
 6. A LUKS disk: passphrase, unlock, the inner filesystem lists and mounts read-only; reboot and confirm the passphrase is asked again.
 7. An LVM or RAID member: listed as "not supported yet", no Mount button.
+
+## 15. Secure Boot (#1660), measured
+
+Section 7 has the design. Built on 1 Dec 2026 from this branch with the same `tools.lock` as section 14, once with a throwaway test key (`usb/sb-keygen.sh`, `CN=Bench Suite Test Key`, kept outside the repo) and once with no key.
+
+**Image changes.** Packages added: `shim-signed`, `shim-helpers-amd64-signed`, `systemd-boot`, `systemd-boot-efi`, `mokutil` (nine Debian packages with their dependencies, 436 in all). The signed image's raw size is 2,080,153,600 B, 1.9 MB over section 14; the UKI grows by its signature. The build log shows each signature checked:
+
+```
+secure boot: signing with subject=CN=Bench Suite Test Key
+nvidia: nvidia signed by Bench Suite Test Key   (and nvidia-modeset, nvidia-drm, nvidia-uvm)
+secure boot: shim, systemd-boot and the UKI are signed; users enrol EFI/BOOT/bench-suite.der once
+```
+
+`bench-report` prints one more line on the serial console, `bench-report: secureboot=<on|off> key=<enrolled|not-enrolled|no-cert> lockdown=<none|integrity>`, and the launcher logs `bench-suite: Secure Boot: <state>`.
+
+**QEMU check.** `usb/sb-check.sh SIGNED_IMAGE OUTDIR [UNSIGNED_IMAGE]` runs seven boots on OVMF (`OVMF_CODE_4M.secboot.fd` with SMM, `OVMF_VARS_4M.ms.fd` holding Microsoft's keys, KVM, `virtio-vga`), drives every screen over QMP and fails on any step below. Without `UNSIGNED_IMAGE` it strips the signatures from a copy with `sbattach --remove`, which is what the `usb-secureboot` CI job does: it makes a key for the run with `usb/sb-keygen.sh`, builds, deletes the key and runs the check.
+
+| # | Boot | Result |
+|---|---|---|
+| 1 | signed stick, Microsoft keys, first boot | firmware runs shim; shim refuses systemd-boot with "Verification failed: (0x1A) Security Violation"; Enter starts MokManager; the check enrols `EFI/BOOT/bench-suite.der` from disk and reboots |
+| 1 | the same VM after the reboot | default entry, launcher first frame 8.4 s after kernel start; `secureboot=on key=enrolled lockdown=integrity`; Settings says "Secure Boot: on, key enrolled" |
+| 1 | NVIDIA modules, same boot | `modprobe` of `nvidia`, `nvidia_modeset`, `nvidia_drm` and `nvidia_uvm`: each signer is the image key, and with lockdown `integrity` on the kernel loads each module far enough to run its init, which stops with "No such device" because QEMU has no NVIDIA card |
+| 2 | Safe graphics entry, Secure Boot on | boots; `entry=safe nvidia=not-loaded`, `secureboot=on key=enrolled` |
+| 3 | 390x844 display | Settings fits and reads "on, key enrolled" |
+| 4 | one byte of the UKI flipped (byte 25,848,100) | systemd-boot asks shim, which says "Verification failed: Security Policy Violation", and systemd-boot prints "Error loading \EFI\Linux\bench-suite-v0.9.1.efi: Security violation"; no kernel starts in 15 s |
+| 5 | unsigned image, Secure Boot on | shim refuses with "Verification failed: (0x1A) Security Violation", then only MokManager; no kernel starts |
+| 6 | unsigned image, Secure Boot off (`OVMF_CODE_4M.fd`) | boots to the launcher as before, `secureboot=off key=no-cert` |
+| 7 | signed image, Secure Boot off, nothing enrolled | boots; Settings says "off, key not enrolled" with the three steps |
+
+`usb/qemu-check.sh` (sections 9 to 13) passed on the signed image with Secure Boot off for both entries (first frame 7.0 s default, 6.6 s safe) and on the unsigned image (6.0 s): tools, taskbar, Alt+Tab, settings, persistence over a second boot. Its settings click now finds the dialog in the screendump, since the dialog's height depends on the Secure Boot state. The egui test `settings_show_secure_boot_and_the_enrol_steps_on_phone_and_desktop` lays Settings out at 1280x800, 390x844 and 412x900 with the key enrolled and not, and the settings dialog now narrows to fit a phone (it was a fixed 420 px, wider than 390).
+
+![shim refuses before the key is enrolled](usb-image/sb-01-shim-refuses-before-enrol.png)
+![MokManager](usb-image/sb-03-mok-menu.png)
+![enrol from disk](usb-image/sb-04-mok-file-pick.png)
+![the key MokManager shows](usb-image/sb-05-mok-view-key.png)
+![Settings after enrolment](usb-image/sb-11-settings-key-enrolled.png)
+![Safe graphics under Secure Boot](usb-image/sb-21-safe-launcher.png)
+![Settings at phone width in the VM](usb-image/sb-32-phone-settings.png)
+![tampered UKI refused](usb-image/sb-41-tampered-refused.png)
+![unsigned image with Secure Boot off](usb-image/sb-61-unsigned-sb-off-launcher.png)
+![the enrol steps in Settings](usb-image/sb-71-settings-key-not-enrolled.png)
+![the enrol steps at phone width](usb-image/sb-settings-not-enrolled-390x844.png)
+
+**Hand checks on real hardware.** One photo per step.
+
+1. A PC with Secure Boot on and Microsoft's third party CA allowed (most desktops and laptops): the blue "Verification failed" box, then MokManager. Enrol from disk as in section 7; after Reboot the launcher comes up and Settings says "Secure Boot: on, key enrolled". Unplug and boot again: no blue screen.
+2. The same PC, "Safe graphics": boots with Secure Boot on.
+3. An NVIDIA PC, Turing or newer, Secure Boot on, key enrolled, default entry: the graphics line shows `nvidia=loaded drm=nvidia` and `nvidia-smi` lists the card (the signed modules load under lockdown on real hardware).
+4. A PC whose firmware does not allow the third party CA (a "Secured core" laptop): note the firmware's message, then confirm turning on "Allow Microsoft 3rd party UEFI CA" (or Secure Boot off) lets the stick boot.
+5. A PC that already has other MOK keys (Ubuntu with DKMS, for example): enrolling ours keeps theirs, and that system still boots.
