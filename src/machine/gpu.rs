@@ -31,6 +31,10 @@ impl Adapter {
         self.kind == "Cpu"
     }
 
+    pub fn compute_backend(&self) -> bool {
+        matches!(self.backend.as_str(), "Vulkan" | "Metal" | "Dx12")
+    }
+
     fn rank(&self) -> u8 {
         match self.kind.as_str() {
             "DiscreteGpu" => 0,
@@ -132,7 +136,8 @@ impl Gpus {
                 verdict: Verdict::Cuda,
             })
             .collect();
-        let mut adapters: Vec<&Adapter> = self.adapters.iter().collect();
+        let mut adapters: Vec<&Adapter> =
+            self.adapters.iter().filter(|a| a.compute_backend()).collect();
         adapters.sort_by_key(|a| (a.software(), a.rank()));
         let mut picked = false;
         for a in adapters {
@@ -183,11 +188,20 @@ impl Gpus {
         }
         if self.cuda_library
             && let Err(e) = &self.cuda
+            && !e.contains("CUDA_ERROR_NO_DEVICE")
         {
             return format!("the NVIDIA driver is installed but CUDA did not start ({e})");
         }
-        if self.nvidia_module == Some(false) && self.kernel_driver.is_none() && self.cuda_library {
+        if self.nvidia_module == Some(false)
+            && self.kernel_driver.is_none()
+            && self.cuda_library
+            && self.cuda.is_ok()
+        {
             return "the NVIDIA kernel module is not loaded".into();
+        }
+        if self.cuda_library {
+            return "no NVIDIA card and no Vulkan, Metal or DX12 driver for a real GPU was found"
+                .into();
         }
         "no Vulkan, Metal or DX12 driver for a real GPU was found".into()
     }
@@ -485,15 +499,33 @@ pub mod tests {
     }
 
     #[test]
+    fn a_vm_with_the_nvidia_library_but_no_card_is_not_blamed_on_cuda() {
+        let g = Gpus {
+            cuda_library: true,
+            cuda: Err(
+                "DriverError(CUDA_ERROR_NO_DEVICE, \"no CUDA-capable device is detected\")".into()
+            ),
+            adapters: vec![llvmpipe(), Adapter { backend: "Gl".into(), ..llvmpipe() }],
+            ..virtio("default")
+        };
+        let d = g.devices();
+        assert_eq!(d.len(), 1, "{d:?}");
+        assert_eq!(
+            d[0].verdict.text(),
+            "no usable GPU: llvmpipe is a software renderer on the CPU. no NVIDIA card and no Vulkan, Metal or DX12 driver for a real GPU was found"
+        );
+    }
+
+    #[test]
     fn a_cuda_start_failure_is_the_reason_when_nothing_else_works() {
         let g = Gpus {
             cuda_library: true,
-            cuda: Err("CUDA_ERROR_NO_DEVICE".into()),
+            cuda: Err("CUDA_ERROR_NOT_INITIALIZED".into()),
             ..Gpus::default()
         };
         let d = g.devices();
         assert_eq!(d[0].name, "no GPU found");
-        assert!(d[0].verdict.text().contains("CUDA did not start (CUDA_ERROR_NO_DEVICE)"));
+        assert!(d[0].verdict.text().contains("CUDA did not start (CUDA_ERROR_NOT_INITIALIZED)"));
     }
 
     #[test]

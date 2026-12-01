@@ -249,6 +249,22 @@ pub fn mounts_of(mounts: &str, disk: &str) -> Vec<String> {
     found
 }
 
+pub fn disk_model(vendor: &str, model: &str, bus: &str) -> String {
+    let vendor = vendor.trim();
+    let vendor = if vendor == "ATA" || vendor.starts_with("0x") || model.starts_with(vendor) {
+        ""
+    } else {
+        vendor
+    };
+    let name =
+        [vendor, model.trim()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
+    match name.is_empty() {
+        false => name,
+        true if bus == "virtio" => "virtio disk".into(),
+        true => "unnamed disk".into(),
+    }
+}
+
 pub fn disks(src: &dyn Source, mounts: &str) -> Vec<Disk> {
     src.list("/sys/block")
         .into_iter()
@@ -263,14 +279,10 @@ pub fn disks(src: &dyn Source, mounts: &str) -> Vec<Disk> {
             let read = |f: &str| {
                 src.read(&format!("{base}/device/{f}")).unwrap_or_default().trim().to_string()
             };
-            let model = [read("vendor"), read("model")]
-                .into_iter()
-                .filter(|s| !s.is_empty() && s != "ATA")
-                .collect::<Vec<_>>()
-                .join(" ");
+            let bus = bus_of(&path, &name);
             Some(Disk {
-                bus: bus_of(&path, &name).into(),
-                model: if model.is_empty() { "unnamed disk".into() } else { model },
+                bus: bus.into(),
+                model: disk_model(&read("vendor"), &read("model"), bus),
                 size: sectors * 512,
                 removable: src.read(&format!("{base}/removable")).is_some_and(|r| r.trim() == "1"),
                 mounts: mounts_of(mounts, &name),
@@ -336,6 +348,13 @@ mod tests {
         assert_eq!(usb.bus, "USB");
         assert_eq!(usb.size, 19532873728 * 512);
         assert!(!d.iter().any(|d| ["sda", "sdb", "sdc", "sdd"].contains(&d.name.as_str())));
+    }
+
+    #[test]
+    fn a_virtio_disk_is_not_named_by_its_pci_vendor_id() {
+        assert_eq!(disk_model("0x1af4", "", "virtio"), "virtio disk");
+        assert_eq!(disk_model("ATA", "Samsung SSD 870", "SATA"), "Samsung SSD 870");
+        assert_eq!(disk_model("", "", "NVMe"), "unnamed disk");
     }
 
     #[test]

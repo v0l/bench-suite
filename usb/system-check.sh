@@ -41,8 +41,8 @@ boot() {
     drive wait "bench-suite: first frame" 240
     sleep 8
     say "$entry: $(grep -o 'bench-suite: gpu .*' "$serial" | head -n1 | tr -d '\r')"
-    drive click 488 30
-    sleep 10
+    drive click 480 57
+    sleep 15
     drive shot "$out/$entry-system-top.png"
     drive wheel 640 500 down 20
     sleep 3
