@@ -1,0 +1,2005 @@
+   Device Identifier:         disk0
+   Device Node:               /dev/disk0
+   Whole:                     Yes
+   Part of Whole:             disk0
+   Device / Media Name:       APPLE SSD AP1024R
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       GUID_partition_scheme
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+
+   Disk Size:                 1.0 TB (1000555581440 Bytes) (exactly 1954210120 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           No
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+**********
+
+   Device Identifier:         disk0s1
+   Device Node:               /dev/disk0s1
+   Whole:                     No
+   Part of Whole:             disk0
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Partition Type:            Apple_APFS_ISC
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Disk / Partition UUID:     4F350EF5-2003-4F1A-847C-506EE598DBF8
+   Partition Offset:          24576 Bytes (6 4096-Byte-Device-Blocks)
+
+   Disk Size:                 524.3 MB (524288000 Bytes) (exactly 1024000 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           No
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+**********
+
+   Device Identifier:         disk0s2
+   Device Node:               /dev/disk0s2
+   Whole:                     No
+   Part of Whole:             disk0
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Partition Type:            Apple_APFS
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Disk / Partition UUID:     06DDB89D-B662-45E4-99A5-2D7C1465C315
+   Partition Offset:          524312576 Bytes (128006 4096-Byte-Device-Blocks)
+
+   Disk Size:                 994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           No
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Physical Store.  APFS Information:
+   APFS Container:            disk3
+
+**********
+
+   Device Identifier:         disk0s3
+   Device Node:               /dev/disk0s3
+   Whole:                     No
+   Part of Whole:             disk0
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Partition Type:            Apple_APFS_Recovery
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Disk / Partition UUID:     9F2EE56E-CD86-4620-AD39-3D144F62AB52
+   Partition Offset:          995186896896 Bytes (242965551 4096-Byte-Device-Blocks)
+
+   Disk Size:                 5.4 GB (5368664064 Bytes) (exactly 10485672 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           No
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+**********
+
+   Device Identifier:         disk1
+   Device Node:               /dev/disk1
+   Whole:                     Yes
+   Part of Whole:             disk1
+   Device / Media Name:       APPLE SSD AP1024R
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       EF57347C-0000-11AA-AA11-00306543ECAC
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Disk / Partition UUID:     9C5B16CF-43FD-4289-BA86-62AF64E5FD03
+
+   Disk Size:                 524.3 MB (524288000 Bytes) (exactly 1024000 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         Yes
+   Media Read-Only:           No
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Virtual:                   Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Container.  APFS Information:
+   APFS Physical Store:       disk0s1
+
+**********
+
+   Device Identifier:         disk1s1
+   Device Node:               /dev/disk1s1
+   Whole:                     No
+   Part of Whole:             disk1
+
+   Volume Name:               iSCPreboot
+   Mounted:                   Yes
+   Mount Point:               /System/Volumes/iSCPreboot
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Booter Disk:               disk1s1
+   Recovery Disk:             disk1s4
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Volume UUID:               C08179DD-8629-497F-BD9C-7A9C99EC8DCC
+   Disk / Partition UUID:     C08179DD-8629-497F-BD9C-7A9C99EC8DCC
+
+   Disk Size:                 524.3 MB (524288000 Bytes) (exactly 1024000 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         5.9 MB (5890048 Bytes) (exactly 11504 512-Byte-Units)
+   Container Total Space:     524.3 MB (524288000 Bytes) (exactly 1024000 512-Byte-Units)
+   Container Free Space:      499.9 MB (499929088 Bytes) (exactly 976424 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         Yes
+   Media Read-Only:           No
+   Volume Read-Only:          No
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk1
+   APFS Physical Store:       disk0s1
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk1s2
+   Device Node:               /dev/disk1s2
+   Whole:                     No
+   Part of Whole:             disk1
+
+   Volume Name:               xART
+   Mounted:                   Yes
+   Mount Point:               /System/Volumes/xarts
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Booter Disk:               disk1s1
+   Recovery Disk:             disk1s4
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Volume UUID:               350B58A5-AA08-424E-89D1-9FCB38B2F0C6
+   Disk / Partition UUID:     350B58A5-AA08-424E-89D1-9FCB38B2F0C6
+
+   Disk Size:                 524.3 MB (524288000 Bytes) (exactly 1024000 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         6.3 MB (6311936 Bytes) (exactly 12328 512-Byte-Units)
+   Container Total Space:     524.3 MB (524288000 Bytes) (exactly 1024000 512-Byte-Units)
+   Container Free Space:      499.9 MB (499929088 Bytes) (exactly 976424 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         Yes
+   Media Read-Only:           No
+   Volume Read-Only:          No
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk1
+   APFS Physical Store:       disk0s1
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk1s3
+   Device Node:               /dev/disk1s3
+   Whole:                     No
+   Part of Whole:             disk1
+
+   Volume Name:               Hardware
+   Mounted:                   Yes
+   Mount Point:               /System/Volumes/Hardware
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Booter Disk:               disk1s1
+   Recovery Disk:             disk1s4
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Volume UUID:               1BBE41BC-921B-41BF-9B53-DE3411BAB975
+   Disk / Partition UUID:     1BBE41BC-921B-41BF-9B53-DE3411BAB975
+
+   Disk Size:                 524.3 MB (524288000 Bytes) (exactly 1024000 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         7.2 MB (7180288 Bytes) (exactly 14024 512-Byte-Units)
+   Container Total Space:     524.3 MB (524288000 Bytes) (exactly 1024000 512-Byte-Units)
+   Container Free Space:      499.9 MB (499929088 Bytes) (exactly 976424 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         Yes
+   Media Read-Only:           No
+   Volume Read-Only:          No
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk1
+   APFS Physical Store:       disk0s1
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk1s4
+   Device Node:               /dev/disk1s4
+   Whole:                     No
+   Part of Whole:             disk1
+
+   Volume Name:               Recovery
+   Mounted:                   No
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Disabled
+
+   OS Can Be Installed:       No
+   Booter Disk:               disk1s1
+   Recovery Disk:             disk1s4
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Volume UUID:               D1269053-5684-49E2-A084-E749831610E8
+   Disk / Partition UUID:     D1269053-5684-49E2-A084-E749831610E8
+
+   Disk Size:                 524.3 MB (524288000 Bytes) (exactly 1024000 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         20.5 KB (20480 Bytes) (exactly 40 512-Byte-Units)
+   Container Total Space:     524.3 MB (524288000 Bytes) (exactly 1024000 512-Byte-Units)
+   Container Free Space:      499.9 MB (499929088 Bytes) (exactly 976424 512-Byte-Units)
+
+   Media OS Use Only:         Yes
+   Media Read-Only:           No
+   Volume Read-Only:          Not applicable (not mounted)
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk1
+   APFS Physical Store:       disk0s1
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk2
+   Device Node:               /dev/disk2
+   Whole:                     Yes
+   Part of Whole:             disk2
+   Device / Media Name:       APPLE SSD AP1024R
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       EF57347C-0000-11AA-AA11-00306543ECAC
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Disk / Partition UUID:     39C3C0A6-DD5E-4383-8DF8-4BEF7105078C
+
+   Disk Size:                 5.4 GB (5368664064 Bytes) (exactly 10485672 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         Yes
+   Media Read-Only:           No
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Virtual:                   Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Container.  APFS Information:
+   APFS Physical Store:       disk0s3
+
+**********
+
+   Device Identifier:         disk2s1
+   Device Node:               /dev/disk2s1
+   Whole:                     No
+   Part of Whole:             disk2
+
+   Volume Name:               Recovery
+   Mounted:                   Yes
+   Mount Point:               /System/Volumes/Update/SFR/mnt1
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Recovery Disk:             disk2s1
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Volume UUID:               6488E1AB-DA0A-4EE9-BECD-9639D3679938
+   Disk / Partition UUID:     6488E1AB-DA0A-4EE9-BECD-9639D3679938
+
+   Disk Size:                 5.4 GB (5368664064 Bytes) (exactly 10485672 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         2.6 GB (2559275008 Bytes) (exactly 4998584 512-Byte-Units)
+   Container Total Space:     5.4 GB (5368664064 Bytes) (exactly 10485672 512-Byte-Units)
+   Container Free Space:      2.8 GB (2787962880 Bytes) (exactly 5445240 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         Yes
+   Media Read-Only:           No
+   Volume Read-Only:          No
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk2
+   APFS Physical Store:       disk0s3
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk2s2
+   Device Node:               /dev/disk2s2
+   Whole:                     No
+   Part of Whole:             disk2
+
+   Volume Name:               Update
+   Mounted:                   No
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Disabled
+
+   OS Can Be Installed:       No
+   Recovery Disk:             disk2s1
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Volume UUID:               E994AD45-3550-491A-850A-14D95F82DDB7
+   Disk / Partition UUID:     E994AD45-3550-491A-850A-14D95F82DDB7
+
+   Disk Size:                 5.4 GB (5368664064 Bytes) (exactly 10485672 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         1.7 MB (1683456 Bytes) (exactly 3288 512-Byte-Units)
+   Container Total Space:     5.4 GB (5368664064 Bytes) (exactly 10485672 512-Byte-Units)
+   Container Free Space:      2.8 GB (2787962880 Bytes) (exactly 5445240 512-Byte-Units)
+
+   Media OS Use Only:         Yes
+   Media Read-Only:           No
+   Volume Read-Only:          Not applicable (not mounted)
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk2
+   APFS Physical Store:       disk0s3
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk3
+   Device Node:               /dev/disk3
+   Whole:                     Yes
+   Part of Whole:             disk3
+   Device / Media Name:       APPLE SSD AP1024R
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       EF57347C-0000-11AA-AA11-00306543ECAC
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Disk / Partition UUID:     66990878-0567-4E33-87BF-0715FA2668DA
+
+   Disk Size:                 994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           No
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Virtual:                   Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Container.  APFS Information:
+   APFS Physical Store:       disk0s2
+
+**********
+
+   Device Identifier:         disk3s1
+   Device Node:               /dev/disk3s1
+   Whole:                     No
+   Part of Whole:             disk3
+
+   Volume Name:               Macintosh HD
+   Mounted:                   Yes
+   Mount Point:               /System/Volumes/Update/mnt1
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       Yes
+   Booter Disk:               disk3s2
+   Recovery Disk:             disk3s3
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Volume UUID:               B6B37CA4-9800-4F7E-B24B-165E7BE4B9D0
+   Disk / Partition UUID:     B6B37CA4-9800-4F7E-B24B-165E7BE4B9D0
+
+   Disk Size:                 994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         17.2 GB (17154404352 Bytes) (exactly 33504696 512-Byte-Units)
+   Container Total Space:     994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Container Free Space:      141.4 GB (141415370752 Bytes) (exactly 276201896 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           No
+   Volume Read-Only:          No
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk3
+   APFS Physical Store:       disk0s2
+   APFS Volume Group:         2EAA9FB6-0A8C-41EC-AD55-36636B41DA31
+   EFI Driver In macOS:       2811160007702004
+   Encrypted:                 No
+   FileVault:                 Yes
+   Sealed:                    Broken
+   Locked:                    No
+
+   APFS Snapshots are defined upon this APFS Volume.  Snapshot list:
+   Snapshot UUID:             5D20CAF2-5D7E-4A34-B1C1-F61EA75EF9E2
+   Name:                      com.apple.os.update-5B92CE4BA1034457A0921532291F4A4AD939CBE48D3A1381163A9AD3687D5694
+   XID:                       42706560
+   Snapshot UUID:             3A2F1BB9-632D-48E5-9051-EB2AAA56D3D2
+   Name:                      com.apple.os.update-ADA6A2EEAA1FC734E47C3768A911505208877CEAEA7841E5FFAF6A1217516A26B697EB5CCBF7EEFE44167904A5A2031A
+   XID:                       44003751
+   Snapshot UUID:             48750053-25D9-4DCD-9BC0-A84B6DC1D953
+   Name:                      com.apple.os.update-MSUPrepareUpdate
+   XID:                       44003761
+
+**********
+
+   Device Identifier:         disk3s1s1
+   Device Node:               /dev/disk3s1s1
+   Whole:                     No
+   Part of Whole:             disk3
+
+   Volume Name:               Macintosh HD
+   Mounted:                   Yes
+   Mount Point:               /
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Booter Disk:               disk3s2
+   Recovery Disk:             disk3s3
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Volume UUID:               5D20CAF2-5D7E-4A34-B1C1-F61EA75EF9E2
+   Disk / Partition UUID:     5D20CAF2-5D7E-4A34-B1C1-F61EA75EF9E2
+
+   Disk Size:                 994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         17.2 GB (17154404352 Bytes) (exactly 33504696 512-Byte-Units)
+   Container Total Space:     994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Container Free Space:      141.4 GB (141415370752 Bytes) (exactly 276201896 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Yes (read-only mount flag set)
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Volume Snapshot.  APFS Information:
+   APFS Snapshot Name:        com.apple.os.update-5B92CE4BA1034457A0921532291F4A4AD939CBE48D3A1381163A9AD3687D5694
+   APFS Snapshot UUID:        5D20CAF2-5D7E-4A34-B1C1-F61EA75EF9E2
+   APFS Container:            disk3
+   APFS Physical Store:       disk0s2
+   APFS Volume Group:         2EAA9FB6-0A8C-41EC-AD55-36636B41DA31
+   EFI Driver In macOS:       2811121001000000
+   Encrypted:                 No
+   FileVault:                 Yes
+   Sealed:                    Broken
+   Locked:                    No
+
+   APFS Snapshots are defined upon this APFS Volume.  Snapshot list:
+   Snapshot UUID:             5D20CAF2-5D7E-4A34-B1C1-F61EA75EF9E2
+   Name:                      com.apple.os.update-5B92CE4BA1034457A0921532291F4A4AD939CBE48D3A1381163A9AD3687D5694
+   XID:                       42706560
+   Snapshot UUID:             3A2F1BB9-632D-48E5-9051-EB2AAA56D3D2
+   Name:                      com.apple.os.update-ADA6A2EEAA1FC734E47C3768A911505208877CEAEA7841E5FFAF6A1217516A26B697EB5CCBF7EEFE44167904A5A2031A
+   XID:                       44003751
+   Snapshot UUID:             48750053-25D9-4DCD-9BC0-A84B6DC1D953
+   Name:                      com.apple.os.update-MSUPrepareUpdate
+   XID:                       44003761
+
+**********
+
+   Device Identifier:         disk3s2
+   Device Node:               /dev/disk3s2
+   Whole:                     No
+   Part of Whole:             disk3
+
+   Volume Name:               Preboot
+   Mounted:                   Yes
+   Mount Point:               /System/Volumes/Preboot
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Booter Disk:               disk3s2
+   Recovery Disk:             disk3s3
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Volume UUID:               8CA99BDB-0C01-47D9-9C32-7DA00DED1F1F
+   Disk / Partition UUID:     8CA99BDB-0C01-47D9-9C32-7DA00DED1F1F
+
+   Disk Size:                 994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         16.4 GB (16434884608 Bytes) (exactly 32099384 512-Byte-Units)
+   Container Total Space:     994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Container Free Space:      141.4 GB (141415370752 Bytes) (exactly 276201896 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           No
+   Volume Read-Only:          No
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk3
+   APFS Physical Store:       disk0s2
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk3s3
+   Device Node:               /dev/disk3s3
+   Whole:                     No
+   Part of Whole:             disk3
+
+   Volume Name:               Recovery
+   Mounted:                   No
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Disabled
+
+   OS Can Be Installed:       No
+   Booter Disk:               disk3s2
+   Recovery Disk:             disk3s3
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Volume UUID:               843070EA-FDB1-444E-9A7A-1592D8448C5C
+   Disk / Partition UUID:     843070EA-FDB1-444E-9A7A-1592D8448C5C
+
+   Disk Size:                 994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         2.7 GB (2672939008 Bytes) (exactly 5220584 512-Byte-Units)
+   Container Total Space:     994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Container Free Space:      141.4 GB (141415370752 Bytes) (exactly 276201896 512-Byte-Units)
+
+   Media OS Use Only:         No
+   Media Read-Only:           No
+   Volume Read-Only:          Not applicable (not mounted)
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk3
+   APFS Physical Store:       disk0s2
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk3s4
+   Device Node:               /dev/disk3s4
+   Whole:                     No
+   Part of Whole:             disk3
+
+   Volume Name:               Update
+   Mounted:                   Yes
+   Mount Point:               /System/Volumes/Update
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Booter Disk:               disk3s2
+   Recovery Disk:             disk3s3
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Volume UUID:               1CEDBBCE-C646-45B5-866F-3929CFC6F500
+   Disk / Partition UUID:     1CEDBBCE-C646-45B5-866F-3929CFC6F500
+
+   Disk Size:                 994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         2.9 GB (2861928448 Bytes) (exactly 5589704 512-Byte-Units)
+   Container Total Space:     994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Container Free Space:      141.4 GB (141415370752 Bytes) (exactly 276201896 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         Yes
+   Media Read-Only:           No
+   Volume Read-Only:          No
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk3
+   APFS Physical Store:       disk0s2
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk3s5
+   Device Node:               /dev/disk3s5
+   Whole:                     No
+   Part of Whole:             disk3
+
+   Volume Name:               Macintosh HD - Data
+   Mounted:                   Yes
+   Mount Point:               /System/Volumes/Data
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       Yes
+   Booter Disk:               disk3s2
+   Recovery Disk:             disk3s3
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Volume UUID:               6A720960-2182-4BA4-8C61-AD1C20C24CFE
+   Disk / Partition UUID:     6A720960-2182-4BA4-8C61-AD1C20C24CFE
+
+   Disk Size:                 994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         805.3 GB (805325864960 Bytes) (exactly 1572902080 512-Byte-Units)
+   Container Total Space:     994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Container Free Space:      141.4 GB (141415370752 Bytes) (exactly 276201896 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           No
+   Volume Read-Only:          No
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk3
+   APFS Physical Store:       disk0s2
+   APFS Volume Group:         2EAA9FB6-0A8C-41EC-AD55-36636B41DA31
+   FileVault:                 Yes
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk3s6
+   Device Node:               /dev/disk3s6
+   Whole:                     No
+   Part of Whole:             disk3
+
+   Volume Name:               VM
+   Mounted:                   Yes
+   Mount Point:               /System/Volumes/VM
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Booter Disk:               disk3s2
+   Recovery Disk:             disk3s3
+   Media Type:                Generic
+   Protocol:                  Apple Fabric
+   SMART Status:              Verified
+   Volume UUID:               5B824311-5EC9-4BE6-A9DA-82FFF1524AED
+   Disk / Partition UUID:     5B824311-5EC9-4BE6-A9DA-82FFF1524AED
+
+   Disk Size:                 994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         8.6 GB (8590499840 Bytes) (exactly 16778320 512-Byte-Units)
+   Container Total Space:     994.7 GB (994662584320 Bytes) (exactly 1942700360 512-Byte-Units)
+   Container Free Space:      141.4 GB (141415370752 Bytes) (exactly 276201896 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           No
+   Volume Read-Only:          No
+
+   Device Location:           Internal
+   Removable Media:           Fixed
+
+   Solid State:               Yes
+   Hardware AES Support:      Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk3
+   APFS Physical Store:       disk0s2
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk4
+   Device Node:               /dev/disk4
+   Whole:                     Yes
+   Part of Whole:             disk4
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       GUID_partition_scheme
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+
+   Disk Size:                 9.1 GB (9128936960 Bytes) (exactly 17829955 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+**********
+
+   Device Identifier:         disk4s1
+   Device Node:               /dev/disk4s1
+   Whole:                     No
+   Part of Whole:             disk4
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Partition Type:            Apple_APFS
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     548ADFA1-7C33-4688-917D-BC0670C82341
+   Partition Offset:          17408 Bytes (34 512-Byte-Device-Blocks)
+
+   Disk Size:                 9.1 GB (9128902656 Bytes) (exactly 17829888 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Physical Store.  APFS Information:
+   APFS Container:            disk5
+
+**********
+
+   Device Identifier:         disk5
+   Device Node:               /dev/disk5
+   Whole:                     Yes
+   Part of Whole:             disk5
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       EF57347C-0000-11AA-AA11-00306543ECAC
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     A2D79960-F4C4-4691-9857-EED83CF4CF35
+
+   Disk Size:                 9.1 GB (9128902656 Bytes) (exactly 17829888 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+   This disk is an APFS Container.  APFS Information:
+   APFS Physical Store:       disk4s1
+
+**********
+
+   Device Identifier:         disk5s1
+   Device Node:               /dev/disk5s1
+   Whole:                     No
+   Part of Whole:             disk5
+
+   Volume Name:               iOS 18.5 Simulator Bundle
+   Mounted:                   Yes
+   Mount Point:               /Library/Developer/CoreSimulator/Cryptex/Images/bundle/SimRuntimeBundle-17722C5D-2A2C-448F-8E9B-D3101D7551FF
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Volume UUID:               37AF619B-BB0F-4D5E-AD7C-29E34BAB7389
+   Disk / Partition UUID:     37AF619B-BB0F-4D5E-AD7C-29E34BAB7389
+
+   Disk Size:                 9.1 GB (9128902656 Bytes) (exactly 17829888 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         8.8 GB (8837423104 Bytes) (exactly 17260592 512-Byte-Units)
+   Container Total Space:     9.1 GB (9128902656 Bytes) (exactly 17829888 512-Byte-Units)
+   Container Free Space:      262.9 MB (262914048 Bytes) (exactly 513504 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Yes (read-only mount flag set)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk5
+   APFS Physical Store:       disk4s1
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk6
+   Device Node:               /dev/disk6
+   Whole:                     Yes
+   Part of Whole:             disk6
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       GUID_partition_scheme
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+
+   Disk Size:                 20.7 GB (20747159040 Bytes) (exactly 40521795 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+**********
+
+   Device Identifier:         disk6s1
+   Device Node:               /dev/disk6s1
+   Whole:                     No
+   Part of Whole:             disk6
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Partition Type:            Apple_APFS
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     887DCD94-0A8B-4058-90BD-4A9A245481F8
+   Partition Offset:          17408 Bytes (34 512-Byte-Device-Blocks)
+
+   Disk Size:                 20.7 GB (20747124736 Bytes) (exactly 40521728 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Physical Store.  APFS Information:
+   APFS Container:            disk7
+
+**********
+
+   Device Identifier:         disk7
+   Device Node:               /dev/disk7
+   Whole:                     Yes
+   Part of Whole:             disk7
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       EF57347C-0000-11AA-AA11-00306543ECAC
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     2A97170E-9409-49FE-BD66-54610A98C939
+
+   Disk Size:                 20.7 GB (20747124736 Bytes) (exactly 40521728 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+   This disk is an APFS Container.  APFS Information:
+   APFS Physical Store:       disk6s1
+
+**********
+
+   Device Identifier:         disk7s1
+   Device Node:               /dev/disk7s1
+   Whole:                     No
+   Part of Whole:             disk7
+
+   Volume Name:               iOS 18.5 Simulator
+   Mounted:                   Yes
+   Mount Point:               /Library/Developer/CoreSimulator/Volumes/iOS_22F77
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Volume UUID:               70AF9BCF-D1A8-49E0-AE3F-BCF95EC96DA0
+   Disk / Partition UUID:     70AF9BCF-D1A8-49E0-AE3F-BCF95EC96DA0
+
+   Disk Size:                 20.7 GB (20747124736 Bytes) (exactly 40521728 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         20.2 GB (20176449536 Bytes) (exactly 39407128 512-Byte-Units)
+   Container Total Space:     20.7 GB (20747124736 Bytes) (exactly 40521728 512-Byte-Units)
+   Container Free Space:      518.8 MB (518807552 Bytes) (exactly 1013296 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Yes (read-only mount flag set)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk7
+   APFS Physical Store:       disk6s1
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    Yes
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk8
+   Device Node:               /dev/disk8
+   Whole:                     Yes
+   Part of Whole:             disk8
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       GUID_partition_scheme
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+
+   Disk Size:                 9.1 GB (9116354048 Bytes) (exactly 17805379 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+**********
+
+   Device Identifier:         disk8s1
+   Device Node:               /dev/disk8s1
+   Whole:                     No
+   Part of Whole:             disk8
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Partition Type:            Apple_APFS
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     C2542757-AC23-44E2-86C9-C86E09CFE0DE
+   Partition Offset:          17408 Bytes (34 512-Byte-Device-Blocks)
+
+   Disk Size:                 9.1 GB (9116319744 Bytes) (exactly 17805312 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Physical Store.  APFS Information:
+   APFS Container:            disk9
+
+**********
+
+   Device Identifier:         disk9
+   Device Node:               /dev/disk9
+   Whole:                     Yes
+   Part of Whole:             disk9
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       EF57347C-0000-11AA-AA11-00306543ECAC
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     A5FE6C9D-215C-4BBC-8FB0-1DA1916DDC04
+
+   Disk Size:                 9.1 GB (9116319744 Bytes) (exactly 17805312 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+   This disk is an APFS Container.  APFS Information:
+   APFS Physical Store:       disk8s1
+
+**********
+
+   Device Identifier:         disk9s1
+   Device Node:               /dev/disk9s1
+   Whole:                     No
+   Part of Whole:             disk9
+
+   Volume Name:               iOS 18.4 Simulator Bundle
+   Mounted:                   Yes
+   Mount Point:               /Library/Developer/CoreSimulator/Cryptex/Images/bundle/SimRuntimeBundle-AF6715AD-4D7D-4163-87F5-C8AC5F27035F
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Volume UUID:               1E636626-73D7-484B-835A-A24FBF7D2C5C
+   Disk / Partition UUID:     1E636626-73D7-484B-835A-A24FBF7D2C5C
+
+   Disk Size:                 9.1 GB (9116319744 Bytes) (exactly 17805312 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         8.8 GB (8825647104 Bytes) (exactly 17237592 512-Byte-Units)
+   Container Total Space:     9.1 GB (9116319744 Bytes) (exactly 17805312 512-Byte-Units)
+   Container Free Space:      263.2 MB (263184384 Bytes) (exactly 514032 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Yes (read-only mount flag set)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk9
+   APFS Physical Store:       disk8s1
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk10
+   Device Node:               /dev/disk10
+   Whole:                     Yes
+   Part of Whole:             disk10
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       GUID_partition_scheme
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+
+   Disk Size:                 20.7 GB (20698924544 Bytes) (exactly 40427587 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+**********
+
+   Device Identifier:         disk10s1
+   Device Node:               /dev/disk10s1
+   Whole:                     No
+   Part of Whole:             disk10
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Partition Type:            Apple_APFS
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     4D5EB942-18ED-48C7-9B56-0601C0F6E737
+   Partition Offset:          17408 Bytes (34 512-Byte-Device-Blocks)
+
+   Disk Size:                 20.7 GB (20698890240 Bytes) (exactly 40427520 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Physical Store.  APFS Information:
+   APFS Container:            disk11
+
+**********
+
+   Device Identifier:         disk11
+   Device Node:               /dev/disk11
+   Whole:                     Yes
+   Part of Whole:             disk11
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       EF57347C-0000-11AA-AA11-00306543ECAC
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     4C8AF76D-682E-493B-B6E1-3554FD1FAB3F
+
+   Disk Size:                 20.7 GB (20698890240 Bytes) (exactly 40427520 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+   This disk is an APFS Container.  APFS Information:
+   APFS Physical Store:       disk10s1
+
+**********
+
+   Device Identifier:         disk11s1
+   Device Node:               /dev/disk11s1
+   Whole:                     No
+   Part of Whole:             disk11
+
+   Volume Name:               iOS 18.4 Simulator
+   Mounted:                   Yes
+   Mount Point:               /Library/Developer/CoreSimulator/Volumes/iOS_22E238
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Volume UUID:               DD50EC5C-3A04-49B5-88ED-F50BB6C03943
+   Disk / Partition UUID:     DD50EC5C-3A04-49B5-88ED-F50BB6C03943
+
+   Disk Size:                 20.7 GB (20698890240 Bytes) (exactly 40427520 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         20.1 GB (20128415744 Bytes) (exactly 39313312 512-Byte-Units)
+   Container Total Space:     20.7 GB (20698890240 Bytes) (exactly 40427520 512-Byte-Units)
+   Container Free Space:      518.6 MB (518606848 Bytes) (exactly 1012904 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Yes (read-only mount flag set)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk11
+   APFS Physical Store:       disk10s1
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    Yes
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk12
+   Device Node:               /dev/disk12
+   Whole:                     Yes
+   Part of Whole:             disk12
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       GUID_partition_scheme
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+
+   Disk Size:                 8.8 GB (8843724288 Bytes) (exactly 17272899 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+**********
+
+   Device Identifier:         disk12s1
+   Device Node:               /dev/disk12s1
+   Whole:                     No
+   Part of Whole:             disk12
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Partition Type:            Apple_APFS
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     C4CDDE0E-31DB-4441-9DFD-5AC99FC62889
+   Partition Offset:          17408 Bytes (34 512-Byte-Device-Blocks)
+
+   Disk Size:                 8.8 GB (8843689984 Bytes) (exactly 17272832 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Physical Store.  APFS Information:
+   APFS Container:            disk13
+
+**********
+
+   Device Identifier:         disk13
+   Device Node:               /dev/disk13
+   Whole:                     Yes
+   Part of Whole:             disk13
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       EF57347C-0000-11AA-AA11-00306543ECAC
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     87F5F883-3C69-414B-977C-6EF287E8437D
+
+   Disk Size:                 8.8 GB (8843689984 Bytes) (exactly 17272832 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+   This disk is an APFS Container.  APFS Information:
+   APFS Physical Store:       disk12s1
+
+**********
+
+   Device Identifier:         disk13s1
+   Device Node:               /dev/disk13s1
+   Whole:                     No
+   Part of Whole:             disk13
+
+   Volume Name:               iOS 18.1 Simulator Bundle
+   Mounted:                   Yes
+   Mount Point:               /Library/Developer/CoreSimulator/Cryptex/Images/bundle/SimRuntimeBundle-EE2913D7-9016-4115-B86C-BEDD52498B59
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Volume UUID:               CACC5645-F93D-41B8-A544-17D52FC81A44
+   Disk / Partition UUID:     CACC5645-F93D-41B8-A544-17D52FC81A44
+
+   Disk Size:                 8.8 GB (8843689984 Bytes) (exactly 17272832 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         8.6 GB (8558989312 Bytes) (exactly 16716776 512-Byte-Units)
+   Container Total Space:     8.8 GB (8843689984 Bytes) (exactly 17272832 512-Byte-Units)
+   Container Free Space:      257.2 MB (257236992 Bytes) (exactly 502416 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Yes (read-only mount flag set)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk13
+   APFS Physical Store:       disk12s1
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    No
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk14
+   Device Node:               /dev/disk14
+   Whole:                     Yes
+   Part of Whole:             disk14
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       GUID_partition_scheme
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+
+   Disk Size:                 19.5 GB (19465799168 Bytes) (exactly 38019139 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+**********
+
+   Device Identifier:         disk14s1
+   Device Node:               /dev/disk14s1
+   Whole:                     No
+   Part of Whole:             disk14
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Partition Type:            Apple_APFS
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     8E7E6088-44DF-4905-B3C7-290A109DA233
+   Partition Offset:          17408 Bytes (34 512-Byte-Device-Blocks)
+
+   Disk Size:                 19.5 GB (19465764864 Bytes) (exactly 38019072 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Physical Store.  APFS Information:
+   APFS Container:            disk15
+
+**********
+
+   Device Identifier:         disk15
+   Device Node:               /dev/disk15
+   Whole:                     Yes
+   Part of Whole:             disk15
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       EF57347C-0000-11AA-AA11-00306543ECAC
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     7B260849-0B5D-416B-B273-2B735EBA4037
+
+   Disk Size:                 19.5 GB (19465764864 Bytes) (exactly 38019072 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+   This disk is an APFS Container.  APFS Information:
+   APFS Physical Store:       disk14s1
+
+**********
+
+   Device Identifier:         disk15s1
+   Device Node:               /dev/disk15s1
+   Whole:                     No
+   Part of Whole:             disk15
+
+   Volume Name:               iOS 18.1 Simulator
+   Mounted:                   Yes
+   Mount Point:               /Library/Developer/CoreSimulator/Volumes/iOS_22B81
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Volume UUID:               4A69F59F-E607-4717-BC22-584C5B1898B2
+   Disk / Partition UUID:     4A69F59F-E607-4717-BC22-584C5B1898B2
+
+   Disk Size:                 19.5 GB (19465764864 Bytes) (exactly 38019072 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         18.9 GB (18926845952 Bytes) (exactly 36966496 512-Byte-Units)
+   Container Total Space:     19.5 GB (19465764864 Bytes) (exactly 38019072 512-Byte-Units)
+   Container Free Space:      489.3 MB (489275392 Bytes) (exactly 955616 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Yes (read-only mount flag set)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk15
+   APFS Physical Store:       disk14s1
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    Yes
+   Locked:                    No
+
+**********
+
+   Device Identifier:         disk16
+   Device Node:               /dev/disk16
+   Whole:                     Yes
+   Part of Whole:             disk16
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       GUID_partition_scheme
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+
+   Disk Size:                 18.1 GB (18083776000 Bytes) (exactly 35319875 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+**********
+
+   Device Identifier:         disk16s1
+   Device Node:               /dev/disk16s1
+   Whole:                     No
+   Part of Whole:             disk16
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Partition Type:            Apple_APFS
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     5E92C816-1E32-43CA-A667-2AB9C2676C2A
+   Partition Offset:          17408 Bytes (34 512-Byte-Device-Blocks)
+
+   Disk Size:                 18.1 GB (18083741696 Bytes) (exactly 35319808 512-Byte-Units)
+   Device Block Size:         512 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Physical Store.  APFS Information:
+   APFS Container:            disk17
+
+**********
+
+   Device Identifier:         disk17
+   Device Node:               /dev/disk17
+   Whole:                     Yes
+   Part of Whole:             disk17
+   Device / Media Name:       Disk Image
+
+   Volume Name:               Not applicable (no file system)
+   Mounted:                   Not applicable (no file system)
+   File System:               None
+
+   Content (IOContent):       EF57347C-0000-11AA-AA11-00306543ECAC
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Disk / Partition UUID:     D238AEAE-C2BF-4EB8-92A3-BC287A4CD384
+
+   Disk Size:                 18.1 GB (18083741696 Bytes) (exactly 35319808 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Not applicable (no file system)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+   Virtual:                   Yes
+
+   This disk is an APFS Container.  APFS Information:
+   APFS Physical Store:       disk16s1
+
+**********
+
+   Device Identifier:         disk17s1
+   Device Node:               /dev/disk17s1
+   Whole:                     No
+   Part of Whole:             disk17
+
+   Volume Name:               iOS 26.5 Simulator
+   Mounted:                   Yes
+   Mount Point:               /Library/Developer/CoreSimulator/Volumes/iOS_23F77
+
+   Partition Type:            41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:   APFS
+   Type (Bundle):             apfs
+   Name (User Visible):       APFS
+   Owners:                    Enabled
+
+   OS Can Be Installed:       No
+   Media Type:                Generic
+   Protocol:                  Disk Image
+   SMART Status:              Not Supported
+   Volume UUID:               E631F872-4852-4BE2-9150-C1E42641621F
+   Disk / Partition UUID:     E631F872-4852-4BE2-9150-C1E42641621F
+
+   Disk Size:                 18.1 GB (18083741696 Bytes) (exactly 35319808 512-Byte-Units)
+   Device Block Size:         4096 Bytes
+
+   Volume Used Space:         17.6 GB (17571344384 Bytes) (exactly 34319032 512-Byte-Units)
+   Container Total Space:     18.1 GB (18083741696 Bytes) (exactly 35319808 512-Byte-Units)
+   Container Free Space:      466.1 MB (466067456 Bytes) (exactly 910288 512-Byte-Units)
+   Allocation Block Size:     4096 Bytes
+
+   Media OS Use Only:         No
+   Media Read-Only:           Yes
+   Volume Read-Only:          Yes (read-only mount flag set)
+
+   Device Location:           External
+   Removable Media:           Removable
+   Media Removal:             Software-Activated
+
+   Solid State:               Yes
+
+   This disk is an APFS Volume.  APFS Information:
+   APFS Container:            disk17
+   APFS Physical Store:       disk16s1
+   Encrypted:                 No
+   FileVault:                 No
+   Sealed:                    Yes
+   Locked:                    No
+
+**********
+

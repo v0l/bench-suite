@@ -1,0 +1,1 @@
+BOOT_IMAGE=/boot/vmlinuz-6.12.115+deb13.1-amd64 root=UUID=e3674002-9079-4453-9dd6-6f3f5280a835 ro quiet mitigations=off iommu=pt

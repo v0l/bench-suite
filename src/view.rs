@@ -17,6 +17,7 @@ enum Page {
     Tools,
     Agent,
     Disks,
+    System,
 }
 
 const PAGE: f32 = 20.0;
@@ -67,7 +68,9 @@ impl eframe::App for Hub {
             self.agent.open = false;
             self.reader.open = None;
             self.disks.open = true;
+            self.system.open = false;
         }
+        self.system.poll(&ctx);
         self.dropped(&ctx);
         let mut acts = Vec::new();
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F))
@@ -103,6 +106,16 @@ impl eframe::App for Hub {
                         .show(ui, |ui| disk_acts = self.disks.show(ui));
                 });
                 self.disks.apply(&ctx, disk_acts);
+                return;
+            }
+            if self.system.open {
+                let mut system_acts = Vec::new();
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    egui::Frame::NONE
+                        .inner_margin(egui::Margin::symmetric(PAGE as i8, 16))
+                        .show(ui, |ui| system_acts = self.system.show(ui, self.disks.available));
+                });
+                self.system_acts(&ctx, system_acts);
                 return;
             }
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -170,7 +183,7 @@ impl Hub {
                     ui.add_space(8.0);
                 }
                 let room = (ui.available_width() - 16.0).min(240.0);
-                if room < 120.0 || self.agent.open || self.disks.open {
+                if room < 120.0 || self.agent.open || self.disks.open || self.system.open {
                     return;
                 }
                 ui.scope(|ui| {
@@ -196,7 +209,7 @@ impl Hub {
             ui.label(job);
         });
         ui.add_space(6.0);
-        let crowded = self.disks.available && ui.available_width() < 470.0;
+        let crowded = ui.available_width() < 470.0;
         ui.horizontal(|ui| {
             self.page_tabs(ui);
             if crowded {
@@ -210,7 +223,7 @@ impl Hub {
             ui.add_space(6.0);
             ui.horizontal(|ui| self.narrow_buttons(ui, acts, checking));
         }
-        if !self.agent.open && !self.disks.open {
+        if !self.agent.open && !self.disks.open && !self.system.open {
             ui.add_space(6.0);
             let r = egui_bench::form::field(ui, &mut self.search, "search tools");
             let id = r.id;
@@ -236,6 +249,8 @@ impl Hub {
             Page::Agent
         } else if self.disks.open {
             Page::Disks
+        } else if self.system.open {
+            Page::System
         } else {
             Page::Tools
         };
@@ -249,12 +264,26 @@ impl Hub {
         if self.disks.available {
             pages.push((Page::Disks, "disks", None));
         }
+        pages.push((Page::System, "system", None));
         segments(ui, &mut page, &pages);
         if page != before {
             self.reader.open = None;
         }
         self.agent.open = page == Page::Agent;
         self.disks.open = page == Page::Disks;
+        self.system.open = page == Page::System;
+    }
+
+    fn system_acts(&mut self, ctx: &egui::Context, acts: Vec<crate::machine::SystemAct>) {
+        for act in acts {
+            match act {
+                crate::machine::SystemAct::Copy => ctx.copy_text(self.system.report(&self.gpu)),
+                crate::machine::SystemAct::OpenDisks => {
+                    self.system.open = false;
+                    self.disks.open = true;
+                }
+            }
+        }
     }
 
     fn suite_banner_wanted(&self) -> bool {
@@ -1153,6 +1182,7 @@ mod tests {
             agent: crate::agent::new(&ctx, false),
             reader: crate::docs::Reader::default(),
             disks: crate::disks::Disks::default(),
+            system: crate::machine::System::default(),
         }
     }
 

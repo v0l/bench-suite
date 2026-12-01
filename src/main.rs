@@ -9,6 +9,7 @@ mod guides;
 mod image;
 mod install;
 mod launcher;
+mod machine;
 mod page;
 mod skills;
 mod source;

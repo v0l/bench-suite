@@ -28,6 +28,9 @@ serde_json = "1"
 sha2 = "0.11"
 serde = { version = "1", features = ["derive"] }
 bench-disks = { path = "crates/bench-disks", default-features = false }
+cudarc = { version = "0.19.10", default-features = false, features = ["std", "driver", "nvrtc", "dynamic-loading", "cuda-13000"] }
+if-addrs = "0.15"
+pollster = "1"
 
 [workspace]
 members = ["crates/bench-disks"]

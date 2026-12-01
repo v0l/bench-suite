@@ -126,6 +126,7 @@ pub struct Hub {
     pub agent: crate::agent::Page,
     pub reader: crate::docs::Reader,
     pub disks: crate::disks::Disks,
+    pub system: crate::machine::System,
 }
 
 impl Hub {
@@ -180,6 +181,7 @@ impl Hub {
             work: std::sync::mpsc::channel(),
             reader: crate::docs::Reader::default(),
             disks: crate::disks::Disks::new(),
+            system: crate::machine::System::default(),
             agent: crate::agent::new(
                 &cc.egui_ctx,
                 cc.storage.and_then(|s| s.get_string(AGENT_OPEN_KEY)).is_some_and(|v| v == "1"),
