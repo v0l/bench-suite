@@ -4,12 +4,18 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to attach the USB image to, for example v0.10.0
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
   build:
+    if: github.event_name == 'push'
     strategy:
       fail-fast: false
       matrix:
@@ -121,3 +127,85 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --title "${GITHUB_REF_NAME}" --notes-file notes.md
+
+  usb-launcher:
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked --workspace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: usb-launcher
+          if-no-files-found: error
+          path: |
+            target/release/bench-suite
+            target/release/bench-disks
+
+  usb-image:
+    needs: [release, usb-launcher]
+    if: always() && needs.usb-launcher.result == 'success' && (github.event_name == 'workflow_dispatch' || needs.release.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    container:
+      image: debian:trixie
+      options: --privileged
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+    steps:
+      - name: tag looks like a release
+        run: |
+          case "$TAG" in v[0-9]*) ;; *) echo "tag '$TAG' is not a v* release tag" >&2; exit 1 ;; esac
+      - uses: actions/checkout@v4
+        with:
+          path: tools
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: usb-launcher
+          path: launcher
+      - run: tools/usb/install-deps.sh
+      - run: chmod +x launcher/bench-suite launcher/bench-disks
+      - name: the release exists and the image can be attached
+        run: |
+          git config --global --add safe.directory '*'
+          gh release view "$TAG" --json isDraft,tagName
+      - name: build, check and package the image
+        env:
+          BENCH_SB_KEY: ${{ secrets.BENCH_SB_KEY }}
+          BENCH_SB_CERT: ${{ secrets.BENCH_SB_CERT }}
+          SRC: ${{ github.workspace }}/src
+          CHECK_BUDGET: 50m
+        run: tools/usb/release-image.sh "$TAG" launcher usb-out
+      - name: summary
+        if: always()
+        run: |
+          if [ -f "usb-out/dist/bench-suite-usb-$TAG.checks.txt" ]; then
+            { echo '### USB image checks'; cat "usb-out/dist/bench-suite-usb-$TAG.checks.txt"; } >>"$GITHUB_STEP_SUMMARY"
+          fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: usb-image-evidence
+          path: usb-out/evidence
+      - name: attach to the release
+        run: |
+          set -euo pipefail
+          name=bench-suite-usb-$TAG
+          cd usb-out/dist
+          gh release upload "$TAG" "$name.img.zst" "$name.img.zst.sha256" "$name.tools.lock" "$name.NVIDIA-LICENSE.txt" "$name.VERSIONS" --clobber
+          gh release view "$TAG" --json body --jq .body | grep -v '^USB stick image: ' >notes.md || true
+          cat "$name.notes.txt" >>notes.md
+          gh release edit "$TAG" --notes-file notes.md
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"'

@@ -4,7 +4,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-lock="$here/tools.lock"
+lock="${LOCK:-$here/tools.lock}"
 out=$(mktemp)
 trap 'rm -f "$out"' EXIT
 
@@ -22,9 +22,22 @@ pick_asset() {
     ' <<<"$json"
 }
 
+wanted_tag() {
+    tr ' ' '\n' <<<"${PIN_TAGS:-}" | sed -n "s/^$1=//p" | head -n1
+}
+
+release_json() {
+    local repo=$1 want=$2
+    if [ -z "$want" ]; then
+        gh release view -R "$repo" --json tagName,assets </dev/null
+    else
+        gh release view "$want" -R "$repo" --json tagName,assets </dev/null
+    fi
+}
+
 grep '^#' "$lock" >"$out"
 grep -v '^#' "$lock" | grep -v '^$' | while read -r name repo _tag bin cli _rest; do
-    if ! json=$(gh release view -R "$repo" --json tagName,assets 2>/dev/null </dev/null); then
+    if ! json=$(release_json "$repo" "$(wanted_tag "$name")" 2>/dev/null); then
         echo "$name: no release" >&2
         printf '%s %s - %s %s - - - -\n' "$name" "$repo" "$bin" "$cli" >>"$out"
         continue
