@@ -63,6 +63,8 @@ jobs:
       - run: usb/build.sh --launcher launcher/bench-suite --disks launcher/bench-disks --out usb-out
       - run: usb/qemu-check.sh usb-out/bench-suite-usb.img usb-out/check
       - run: ENTRY=safe SKIP_TOOLS=1 QMP_PORT=4445 usb/qemu-check.sh usb-out/bench-suite-usb.img usb-out/check-safe
+      - run: apt-get install -y --no-install-recommends udev && usb/udev-check.sh
+      - run: QMP_PORT=4446 usb/hardware-check.sh usb-out/bench-suite-usb.img usb-out/hardware
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -76,6 +78,8 @@ jobs:
             usb-out/check-safe/*.png
             usb-out/check-safe/*.txt
             usb-out/check-safe/serial.log
+            usb-out/hardware/hardware-report.txt
+            usb-out/hardware/hardware-serial.log
             usb-out/build.log
             usb-out/sizes.txt
             usb-out/NVIDIA-LICENSE.txt

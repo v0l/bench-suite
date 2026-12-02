@@ -166,6 +166,8 @@ chmod 0755 "$root/usr/lib/bench-suite/launch" "$root/usr/lib/bench-suite/session
     "$root/usr/lib/bench-suite/open-disks"
 install -m 0755 "$disks" "$root/usr/lib/bench-suite/bench-disks"
 ln -sf /usr/lib/bench-suite/bench-disks "$root/usr/local/bin/bench-disks"
+install -m 0644 "$here"/udev/*.rules "$root/usr/lib/udev/rules.d/"
+install -m 0755 "$here/hardware-guest.sh" "$root/usr/lib/bench-suite/hardware-guest"
 chmod 0644 "$root/etc/polkit-1/rules.d/50-bench-disks.rules" "$root/etc/polkit-1/rules.d/50-bench-network.rules"
 chroot "$root" chown polkitd:root /etc/polkit-1/rules.d
 chmod 0700 "$root/etc/polkit-1/rules.d"
@@ -175,8 +177,8 @@ chroot "$root" gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null 
 chroot "$root" useradd --create-home --shell /bin/bash --comment "bench suite" bench
 chroot "$root" passwd --lock bench
 chroot "$root" passwd --lock root
-chroot "$root" systemctl enable greetd.service bench-grow-data.service bench-report.service NetworkManager.service
-chroot "$root" systemctl --global enable bench-disks.service
+chroot "$root" systemctl enable greetd.service bench-grow-data.service bench-report.service NetworkManager.service bluetooth.service
+chroot "$root" systemctl --global enable bench-disks.service pipewire.socket pipewire-pulse.socket wireplumber.service
 chroot "$root" systemctl set-default graphical.target
 chroot "$root" systemctl mask seatd.service getty@tty1.service 2>/dev/null || true
 echo bench >"$root/etc/hostname"
