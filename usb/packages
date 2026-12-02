@@ -77,3 +77,15 @@ firmware-realtek
 firmware-atheros
 firmware-mediatek
 firmware-misc-nonfree
+firmware-sof-signed
+bluez
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+librtlsdr0
+libhackrf0
+libairspy0
+limesuite-udev
+kmod
+acl

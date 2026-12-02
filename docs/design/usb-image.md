@@ -618,3 +618,57 @@ The hostapd binary comes from `apt-get download hostapd` on the host (`HOSTAPD=p
 ![after reboot](usb-image/network-wifi-07-after-reboot.png)
 
 **Hand check on a real laptop** (hardware, not done here): boot the stick on a laptop with Intel, Realtek, Atheros or MediaTek Wi-Fi, no cable. The header must say to click the network icon. Click the tray icon, pick the home network, type the password, and see the header go back to the update check. Reboot and check it joins by itself. Then plug in a cable and check Ethernet comes up with no click. Note the Wi-Fi chip if it does not show up (the firmware list is the first suspect).
+
+## 17. Hardware (#1657)
+
+**In the image.** `bluez` (bluetoothd, enabled; it starts when `btusb` registers an adapter), `pipewire`, `pipewire-pulse`, `pipewire-alsa` and `wireplumber` (the user sockets are enabled globally for `bench`), `firmware-sof-signed`, `librtlsdr0`, `libhackrf0`, `libairspy0` and `limesuite-udev` (for their rules), `kmod`, `acl`. NetworkManager, rfkill and the Wi-Fi firmware are section 16.
+
+**Kernel modules.** `usb/rootfs/etc/modules-load.d/bench-hardware.conf` loads `ftdi_sio ch341 cp210x cdc_acm pl2303 usbtmc uvcvideo btusb` at boot. `hidraw` and `usbhid` are built into the Debian kernel.
+
+| Module | For | Source |
+|---|---|---|
+| `ftdi_sio`, `ch341`, `cp210x`, `pl2303`, `cdc_acm` | printfarm, cycler, battery-control, testbench, NanoVNA, Jade | Debian `linux-image-amd64`, `bench-hardware.conf` |
+| `usbtmc` | Rigol, Siglent, Keysight scopes | same |
+| `uvcvideo` | UVC thermal cameras | same |
+| `btusb` | Bluetooth adapters | same |
+| `hidraw` (built in) | Trezor, Coldcard | same |
+
+**Rules in `usb/udev/`**, copied to `/usr/lib/udev/rules.d/` by `usb/build.sh`. All tag `uaccess`.
+
+| File | Source | Devices |
+|---|---|---|
+| `99-radio-tool.rules` | copy of radio_tool `rust/udev/99-radio-tool.rules` | 0483:df11, 15a2:0073, 045b:0025 |
+| `60-testbench-hantek.rules` | copy of testbench `packaging/linux/60-testbench-hantek.rules` | 049f:505a |
+| `70-bench-sdr.rules` | written here | adds `uaccess` to everything Debian's RTL-SDR, HackRF and Airspy rules mark `ID_SOFTWARE_RADIO`, and to the LimeSDR ids of `64-limesuite.rules` (04b4:8613, 04b4:00f1, 0403:601f, 1d50:6108) |
+| `70-bench-serial.rules` | written here | every `SUBSYSTEM=="tty", SUBSYSTEMS=="usb"`; NanoVNA 0483:5740 |
+| `70-bench-usbtmc.rules` | written here | `usbtmc*`, and vendors 1ab1 (Rigol), f4ec (Siglent), 0957 (Keysight) |
+| `70-bench-wallets.rules` | written here | Jade 10c4:ea60, 1a86:55d4, 303a:4001; Trezor 534c:0001, 1209:53c0, 1209:53c1 (usb and hidraw); Coldcard d13e:cc10 (usb and hidraw) |
+| `60-librtlsdr0.rules`, `60-libhackrf0.rules`, `60-libairspy0.rules`, `64-limesuite.rules` | Debian packages, as installed | RTL-SDR, HackRF, Airspy, LimeSDR |
+| `/etc/modprobe.d/blacklist-rtl.conf` | written here | `dvb_usb_rtl28xxu`, `rtl2832`, `rtl2830`, `r820t` |
+
+The Debian rules grant `plugdev` or mode 0666; the session user is not in `plugdev`, so `70-bench-sdr.rules` adds the tag the others lack. The two tool rules keep their `MODE` and `GROUP` lines.
+
+**Checks.** `usb/udev-check.sh` needs no image: `udevadm verify` on the directory, and a grep that every id above has a `uaccess` line. `usb/hardware-check.sh IMAGE OUTDIR` boots the image under QEMU with `-audiodev none` plus `intel-hda` and `hda-duplex`, a `usb-serial` device (0403:6001, always plugged, no host passthrough) and no NIC, runs `usb/hardware-guest.sh` through a systemd credential, and reads the serial console. Run on 2 Dec 2026 with KVM, it passes when:
+
+- `bluetoothd` runs and owns `org.bluez` on the system bus (started by hand in the guest, since a VM has no adapter, and `bluetooth.service` is enabled); NetworkManager, `pipewire`, `wireplumber` and `pipewire-pulse` run for `bench`;
+- `pw-cli ls Node` as `bench` shows `alsa_output.pci-0000_00_03.0.analog-stereo` with `media.class = "Audio/Sink"`;
+- every module in the table resolves, `hidraw` is registered, `modprobe -c` shows the RTL blacklist;
+- `/dev/ttyUSB0` appears with `CURRENT_TAGS` containing `uaccess`, an ACL `user:bench:rw-`, and `bench` opens it with no group;
+- `udevadm verify` on the installed rules reports 0 failures.
+
+CI runs both in the `usb-image` job. Screendump: ![session](usb-image/hardware-01-session.png)
+
+**Per tool rules.** waveshark, coldbench, cycler, printfarm and battery-control ship none. Filing into those repos was refused for this worker, so the five requests are written out in #1762. Until they land the image carries the rules above.
+
+**Hand check on real hardware** (not done here, QEMU USB passthrough is off limits without the user's say). Boot the stick, then in a foot terminal:
+
+1. RTL-SDR: plug it in, `getfacl` on its `/dev/bus/usb/*/*` node lists `user:bench`, `lsmod | grep dvb_usb_rtl28xxu` prints nothing, waveshark shows samples.
+2. CH340 adapter (1a86:7523): `getfacl /dev/ttyUSB0` lists `user:bench:rw-`, `printf x > /dev/ttyUSB0` works with no sudo. Repeat with an FTDI, a CP210x and a Marlin board on `ttyACM0`.
+3. Jade, Trezor (usb and hidraw), Coldcard: coldbench sees each with no permission error.
+4. A Rigol, Siglent or Keysight scope shows `/dev/usbtmc0` with the ACL and testbench connects. Same for the Hantek DSO5102P.
+5. NanoVNA: `/dev/ttyACM0` with the ACL, antenna-toolbox connects.
+6. BLE BMS: `bluetoothctl list` shows the adapter, `rfkill list` shows no block, battery-control finds the BMS.
+7. Audio: `wpctl status` lists the laptop's sink and `speaker-test -c2` is heard. On an Intel laptop with no sink, note the chip: `firmware-sof-signed` is the first suspect.
+8. A TYT radio in DFU mode: radio_tool lists it with no sudo.
+
+Note the laptop model and anything that fails.
