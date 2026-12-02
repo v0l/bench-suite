@@ -1364,7 +1364,8 @@ mod tests {
                 assert!(has("update") && !has("check for updates"), "{size:?}: {labels:?}");
             }
             let image = failed.render().unwrap();
-            image.save(format!("/tmp/retry-{}x{}.png", size[0], size[1])).unwrap();
+            let dir = std::env::temp_dir().display().to_string();
+            image.save(format!("{dir}/retry-{}x{}.png", size[0], size[1])).unwrap();
         }
     }
 
