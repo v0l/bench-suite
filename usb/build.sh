@@ -38,7 +38,7 @@ say() { printf '[%(%H:%M:%S)T] %s\n' -1 "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "run as root, in a debian:trixie container" >&2; exit 1; }
 
-suite_tag=$(awk '$1 == "bench-suite" { print $3 }' "$here/tools.lock")
+suite_tag=${SUITE_TAG:-$(awk '$1 == "bench-suite" { print $3 }' "$here/tools.lock")}
 rm -rf "$work"
 mkdir -p "$work" "$cache"
 root=$work/rootfs
