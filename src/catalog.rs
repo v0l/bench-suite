@@ -251,7 +251,7 @@ fn waveshark(tool: &Tool, target: Target, tag: &str, archive: Archive) -> Option
     Some(Package { name, archive })
 }
 
-pub const TOOLS: [Tool; 16] = [
+pub const TOOLS: [Tool; 17] = [
     Tool {
         name: "gcad",
         title: "gcad",
@@ -681,6 +681,48 @@ pub const TOOLS: [Tool; 16] = [
         asset: tagged,
     },
     Tool {
+        name: "mailbench",
+        title: "Mailbench",
+        tagline: "Encrypted mail client",
+        blurb: "A keyboard first mail client over IMAP and SMTP, with every byte on disk \
+                encrypted, a command line and an optional local server for agents.",
+        guide: crate::guides::MAILBENCH,
+        features: &[
+            "IMAP with IDLE and SMTP, plus Nostr private messages beside them",
+            "Encrypts messages, attachments, the search index and credentials on disk",
+            "Three panes with threads, search, a unified inbox, snooze and keyboard keys",
+            "Blocks remote images until you load them, and opens PGP and S/MIME mail",
+            "A command line over the same store to list, read, search, triage and send",
+            "A local server for agents that only drafts unless you allow sending",
+        ],
+        cli: &[
+            "accounts",
+            "folders",
+            "list",
+            "read",
+            "search",
+            "send",
+            "sync",
+            "archive",
+            "flag",
+            "mark-read",
+            "unread",
+            "snooze",
+            "mark-all-read",
+            "drafts",
+            "mcp",
+        ],
+        cli_bin: "",
+        group: Group::Keys,
+        repo: "v0l/mailbench",
+        bin: "mailbench",
+        verb: &[],
+        opens: Opens::Nothing,
+        version_flag: true,
+        skill: Some("mailbench"),
+        asset: tagged,
+    },
+    Tool {
         name: "ngrind",
         title: "ngrind",
         tagline: "Vanity npubs and proof of work, on the GPU",
@@ -896,7 +938,8 @@ mod tests {
                 ("gcad", "gcad"),
                 ("cambench", "cambench"),
                 ("agentee", "agentee"),
-                ("calcbench", "calcbench")
+                ("calcbench", "calcbench"),
+                ("mailbench", "mailbench")
             ]
         );
     }

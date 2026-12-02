@@ -47,6 +47,7 @@ pub fn icon(tool: &Tool) -> ImageSource<'static> {
         "waveshark" => egui::include_image!("../assets/icons/waveshark.svg"),
         "radio_tool" => egui::include_image!("../assets/icons/radio_tool.svg"),
         "agentbench" => egui::include_image!("../assets/icons/agentbench.svg"),
+        "mailbench" => egui::include_image!("../assets/icons/mailbench.svg"),
         "ngrind" => egui::include_image!("../assets/icons/ngrind.svg"),
         "coldbench" => egui::include_image!("../assets/icons/coldbench.svg"),
         _ => egui::include_image!("../assets/icons/bench-suite.svg"),

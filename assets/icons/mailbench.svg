@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t d">
+  <title id="t">mailbench</title>
+  <desc id="d">A sealed envelope.</desc>
+  <rect width="64" height="64" rx="14" fill="#0B1014"/>
+  <rect x="12" y="18" width="40" height="28" rx="3" fill="none" stroke="#FFB020" stroke-width="3.2" stroke-linejoin="round"/>
+  <path d="M13 20L32 35L51 20" fill="none" stroke="#FFB020" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

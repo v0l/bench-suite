@@ -21,6 +21,7 @@ releases, keeps it up to date, and starts it.
 | [Inference Bench](https://github.com/v0l/inference-bench) | A local LLM server with its own specrt engine, config-driven JIT kernels and auto-updating model support, built to replace vLLM |
 | [calcbench](https://github.com/v0l/calcbench) | Units, constants and a formula solver for electronics, physics and maths, with a calculator |
 | [cambench](https://github.com/v0l/cambench) | CAM toolpaths from a text file: G-code for grbl, LinuxCNC, Marlin lasers and Fanuc, checked by simulation |
+| [mailbench](https://github.com/v0l/mailbench) | An encrypted, keyboard first mail client with a command line and an agent skill |
 
 Every tool keeps its own repo, version and release. The suite only reads them.
 
