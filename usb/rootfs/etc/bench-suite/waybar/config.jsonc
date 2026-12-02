@@ -5,7 +5,7 @@
     "spacing": 0,
     "modules-left": ["image#suite", "custom/suite", "wlr/taskbar"],
     "modules-center": [],
-    "modules-right": ["custom/disks", "network", "clock", "custom/power"],
+    "modules-right": ["custom/disks", "tray", "clock", "custom/power"],
     "image#suite": {
         "path": "/usr/share/icons/hicolor/scalable/apps/bench-suite.svg",
         "size": 22,
@@ -35,12 +35,10 @@
         "tooltip": false,
         "on-click": "/usr/lib/bench-suite/open-disks"
     },
-    "network": {
-        "format-wifi": "Wi-Fi {essid}",
-        "format-ethernet": "Wired",
-        "format-linked": "Wired, no address",
-        "format-disconnected": "Offline",
-        "tooltip-format": "{ifname} {ipaddr}"
+    "tray": {
+        "icon-size": 20,
+        "spacing": 10,
+        "show-passive-items": true
     },
     "clock": {
         "format": "{:%H:%M}",

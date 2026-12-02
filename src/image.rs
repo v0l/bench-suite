@@ -86,6 +86,99 @@ pub fn seeded(path: &Path) -> bool {
     real.starts_with(seed)
 }
 
+pub const OFFLINE_NOTE: &str = "offline: click the network icon in the taskbar";
+const POLL: std::time::Duration = std::time::Duration::from_secs(2);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Connectivity {
+    Unknown,
+    None,
+    Partial,
+    Full,
+}
+
+impl Connectivity {
+    pub fn from_nmcli(text: &str) -> Connectivity {
+        let (state, connectivity) = text.trim().split_once(':').unwrap_or(("", text.trim()));
+        if matches!(state, "disconnected" | "asleep") || state.starts_with("connected (local") {
+            return Connectivity::None;
+        }
+        match connectivity.trim() {
+            "none" if state == "connecting" => Connectivity::Unknown,
+            "none" => Connectivity::None,
+            "limited" | "portal" => Connectivity::Partial,
+            "full" => Connectivity::Full,
+            _ => Connectivity::Unknown,
+        }
+    }
+
+    fn code(self) -> u8 {
+        match self {
+            Connectivity::Unknown => 0,
+            Connectivity::None => 1,
+            Connectivity::Partial => 2,
+            Connectivity::Full => 3,
+        }
+    }
+
+    fn of(code: u8) -> Connectivity {
+        match code {
+            1 => Connectivity::None,
+            2 => Connectivity::Partial,
+            3 => Connectivity::Full,
+            _ => Connectivity::Unknown,
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct Network {
+    state: std::sync::Arc<std::sync::atomic::AtomicU8>,
+}
+
+impl Network {
+    pub fn watch(ctx: &egui::Context) -> Network {
+        let net = Network::default();
+        if seed().is_some() {
+            let state = net.state.clone();
+            let ctx = ctx.clone();
+            std::thread::spawn(move || {
+                loop {
+                    let now = std::process::Command::new("nmcli")
+                        .args(["-t", "-f", "STATE,CONNECTIVITY", "general"])
+                        .output()
+                        .ok()
+                        .filter(|o| o.status.success())
+                        .map(|o| Connectivity::from_nmcli(&String::from_utf8_lossy(&o.stdout)))
+                        .unwrap_or(Connectivity::Unknown);
+                    let before = state.swap(now.code(), std::sync::atomic::Ordering::Relaxed);
+                    if before != now.code() {
+                        eprintln!("bench-suite: network {now:?}");
+                        ctx.request_repaint();
+                    }
+                    std::thread::sleep(POLL);
+                }
+            });
+        }
+        net
+    }
+
+    #[cfg(test)]
+    pub fn fixed(now: Connectivity) -> Network {
+        let net = Network::default();
+        net.state.store(now.code(), std::sync::atomic::Ordering::Relaxed);
+        net
+    }
+
+    pub fn now(&self) -> Connectivity {
+        Connectivity::of(self.state.load(std::sync::atomic::Ordering::Relaxed))
+    }
+
+    pub fn offline(&self) -> bool {
+        self.now() == Connectivity::None
+    }
+}
+
 pub fn announce_first_frame() {
     static SAID: OnceLock<()> = OnceLock::new();
     if seed().is_none() || SAID.set(()).is_err() {
@@ -160,6 +253,22 @@ mod tests {
             "bench-suite: gpu llvmpipe (LLVM 19.1.7, 256 bits) | backend Vulkan | type Cpu | driver llvmpipe Mesa 25.0.7"
         );
         assert!(gpu_report("x", "Gl", "Other", "", " ").ends_with("driver unknown"));
+    }
+
+    #[test]
+    fn nmcli_connectivity_words_map_to_states() {
+        assert_eq!(Connectivity::from_nmcli("none\n"), Connectivity::None);
+        assert_eq!(Connectivity::from_nmcli("disconnected:none\n"), Connectivity::None);
+        assert_eq!(Connectivity::from_nmcli("disconnected:unknown\n"), Connectivity::None);
+        assert_eq!(Connectivity::from_nmcli("connected (local only):limited"), Connectivity::None);
+        assert_eq!(Connectivity::from_nmcli("connected:full\n"), Connectivity::Full);
+        assert_eq!(Connectivity::from_nmcli("connecting:none"), Connectivity::Unknown);
+        assert_eq!(Connectivity::from_nmcli("full\n"), Connectivity::Full);
+        assert_eq!(Connectivity::from_nmcli("portal"), Connectivity::Partial);
+        assert_eq!(Connectivity::from_nmcli("limited"), Connectivity::Partial);
+        assert_eq!(Connectivity::from_nmcli("unknown"), Connectivity::Unknown);
+        assert!(Network::fixed(Connectivity::None).offline());
+        assert!(!Network::default().offline());
     }
 
     #[test]

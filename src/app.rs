@@ -123,6 +123,8 @@ pub struct Hub {
     pub settings_open: bool,
     pub gpu: String,
     pub secure_boot: Option<crate::image::SecureBoot>,
+    pub network: crate::image::Network,
+    pub online_since: Option<Instant>,
     pub work: WorkChannel,
     pub agent: crate::agent::Page,
     pub reader: crate::docs::Reader,
@@ -184,6 +186,8 @@ impl Hub {
             settings_open: false,
             gpu,
             secure_boot,
+            network: crate::image::Network::watch(&cc.egui_ctx),
+            online_since: None,
             work: std::sync::mpsc::channel(),
             reader: crate::docs::Reader::default(),
             disks: crate::disks::Disks::new(),
@@ -202,6 +206,24 @@ impl Hub {
             State::Failed(e) => Some(e),
             _ => None,
         })
+    }
+
+    pub fn offline(&self) -> bool {
+        self.network.offline()
+    }
+
+    pub fn retry_when_online(&mut self, ctx: &egui::Context) {
+        use crate::image::Connectivity;
+        let online = matches!(self.network.now(), Connectivity::Full | Connectivity::Partial);
+        if !online {
+            self.online_since = None;
+            return;
+        }
+        let since = *self.online_since.get_or_insert_with(Instant::now);
+        let stale = self.checked.is_none_or(|at| at < since);
+        if stale && !self.checking() && self.check_failure().is_some() {
+            self.check(ctx);
+        }
     }
 
     pub fn checking(&self) -> bool {

@@ -86,7 +86,7 @@ The apps are egui on wgpu (Vulkan first, GL as the fallback; calcbench and ngrin
 | inference-bench, ngrind | GPU | wgpu, CUDA optional | section 2 |
 | gcad, cambench, agentee, calcbench | none | | |
 
-**Stack:** systemd-udevd, dbus, bluez (`bluetoothd` and `btusb`), NetworkManager with wpa_supplicant (Wi-Fi from `nmtui` in a terminal now, a launcher page later), rfkill, PipeWire with wireplumber, pipewire-pulse and pipewire-alsa (cpal and waveshark speak ALSA, the plugin routes them to PipeWire), polkit, udisks2. Firmware for Wi-Fi, Bluetooth and audio: `firmware-iwlwifi`, `firmware-realtek`, `firmware-atheros`, `firmware-mediatek`, `firmware-sof-signed` (modern Intel laptop audio), `firmware-misc-nonfree`.
+**Stack:** systemd-udevd, dbus, bluez (`bluetoothd` and `btusb`), NetworkManager with wpa_supplicant (nm-applet in the taskbar tray, `nmtui` in a terminal; section 16), rfkill, PipeWire with wireplumber, pipewire-pulse and pipewire-alsa (cpal and waveshark speak ALSA, the plugin routes them to PipeWire), polkit, udisks2. Firmware for Wi-Fi, Bluetooth and audio: `firmware-iwlwifi`, `firmware-realtek`, `firmware-atheros`, `firmware-mediatek`, `firmware-sof-signed` (modern Intel laptop audio), `firmware-misc-nonfree`.
 
 **udev rules.** All use `TAG+="uaccess"`, so the user logged in on the seat gets the device with no group and no root.
 
@@ -588,3 +588,33 @@ secure boot: shim, systemd-boot and the UKI are signed; users enrol EFI/BOOT/ben
 3. An NVIDIA PC, Turing or newer, Secure Boot on, key enrolled, default entry: the graphics line shows `nvidia=loaded drm=nvidia` and `nvidia-smi` lists the card (the signed modules load under lockdown on real hardware).
 4. A PC whose firmware does not allow the third party CA (a "Secured core" laptop): note the firmware's message, then confirm turning on "Allow Microsoft 3rd party UEFI CA" (or Secure Boot off) lets the stick boot.
 5. A PC that already has other MOK keys (Ubuntu with DKMS, for example): enrolling ours keeps theirs, and that system still boots.
+
+## 16. Network (#1668)
+
+The stick bundles NetworkManager's own tools and has no network page of its own. `network-manager` with `wpasupplicant`, `wireless-regdb`, `rfkill` and `iw` runs as a system service. `nm-applet --indicator` starts from the labwc autostart and sits in waybar's `tray` module at the right of the taskbar, where it replaces the old `network` text module. Left click opens the applet menu (available networks, hidden network, Edit Connections, which is `nm-connection-editor`). `nmtui` works in the terminal. The Wi-Fi firmware packages are `firmware-iwlwifi`, `firmware-realtek`, `firmware-atheros`, `firmware-mediatek` and `firmware-misc-nonfree`. `lxpolkit` is the polkit agent for any prompt the rule below does not cover.
+
+**Persistence.** `/etc/NetworkManager/system-connections` is the bind mount of `BENCH_DATA` from section 5. `NetworkManager.service` has a drop-in (`usb/rootfs/usr/lib/systemd/system/NetworkManager.service.d/10-bench.conf`) that requires that mount, so saved networks are read at start.
+
+**Polkit.** `/etc/polkit-1/rules.d/50-bench-network.rules` answers yes to every `org.freedesktop.NetworkManager.*` action for `bench`, so joining, editing and deleting connections never asks for a password.
+
+**Launcher.** Image mode only (`seed()` is set): a thread runs `nmcli -t -f STATE,CONNECTIVITY general` every 2 seconds (`src/image.rs`, `Network`). When NetworkManager reports disconnected or local only, the header shows `offline: click the network icon in the taskbar` in amber in place of the resolver error. When connectivity returns and the last update check failed, `Hub::retry_when_online` runs the check again. Other builds never start the thread and are unchanged. Unit tests: `nmcli_connectivity_words_map_to_states` and `offline_on_the_stick_says_where_the_network_icon_is` (which also checks the header fits at 1280 wide).
+
+**QEMU checks**, 2 Dec 2026, `usb/network-check.sh IMAGE OUTDIR user|none|wifi`, KVM, driven only by QMP mouse and keys:
+
+| Mode | Result |
+|---|---|
+| `-nic user` | tray icon shows a wired network, serial shows `bench-suite: network Full`, the update check succeeds and the suite offers 0.10.0 |
+| no NIC | tray icon shows disconnected, header reads the offline text, serial shows `network None` |
+| Wi-Fi | `mac80211_hwsim radios=2`; `usb/network-guest.sh`, put on the data partition by the check and started through an SMBIOS credential, runs hostapd (WPA2, SSID `BenchTest`, a passphrase made up by the check) on wlan1 with a busybox DHCP server. Nothing of it is in the image. Clicking the tray icon, Available networks, BenchTest, typing the passphrase and Enter joins; `bench-suite: network Full` follows. After a reboot the saved `BenchTest.nmconnection` reconnects with no input |
+
+The hostapd binary comes from `apt-get download hostapd` on the host (`HOSTAPD=path`). The guest script stops NetworkManager while hwsim loads and sets the regulatory domain to US, otherwise wpa_supplicant rejects every scan on the world domain.
+
+![online](usb-image/network-user-01-launcher-online.png)
+![offline](usb-image/network-none-01-launcher-offline.png)
+![tray menu](usb-image/network-wifi-02-tray-menu.png)
+![available networks](usb-image/network-wifi-03-available-networks.png)
+![password prompt](usb-image/network-wifi-04-after-click.png)
+![joined](usb-image/network-wifi-06-joined.png)
+![after reboot](usb-image/network-wifi-07-after-reboot.png)
+
+**Hand check on a real laptop** (hardware, not done here): boot the stick on a laptop with Intel, Realtek, Atheros or MediaTek Wi-Fi, no cable. The header must say to click the network icon. Click the tray icon, pick the home network, type the password, and see the header go back to the update check. Reboot and check it joins by itself. Then plug in a cable and check Ethernet comes up with no click. Note the Wi-Fi chip if it does not show up (the firmware list is the first suspect).
