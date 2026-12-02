@@ -184,7 +184,7 @@ jobs:
       - name: the release exists and the image can be attached
         run: |
           git config --global --add safe.directory '*'
-          gh release view "$TAG" --json isDraft,tagName
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft,tagName
       - name: build, check and package the image
         env:
           BENCH_SB_KEY: ${{ secrets.BENCH_SB_KEY }}
@@ -208,8 +208,8 @@ jobs:
           set -euo pipefail
           name=bench-suite-usb-$TAG
           cd usb-out/dist
-          gh release upload "$TAG" "$name.img.zst" "$name.img.zst.sha256" "$name.tools.lock" "$name.NVIDIA-LICENSE.txt" "$name.VERSIONS" --clobber
-          gh release view "$TAG" --json body --jq .body | grep -v '^USB stick image: ' >notes.md || true
+          gh release upload "$TAG" "$name.img.zst" "$name.img.zst.sha256" "$name.tools.lock" "$name.NVIDIA-LICENSE.txt" "$name.VERSIONS" --clobber -R "$GITHUB_REPOSITORY"
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body | grep -v '^USB stick image: ' >notes.md || true
           cat "$name.notes.txt" >>notes.md
-          gh release edit "$TAG" --notes-file notes.md
-          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"'
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file notes.md
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"'

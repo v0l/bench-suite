@@ -27,12 +27,9 @@ wanted_tag() {
 }
 
 release_json() {
-    local repo=$1 want=$2
-    if [ -z "$want" ]; then
-        gh release view -R "$repo" --json tagName,assets </dev/null
-    else
-        gh release view "$want" -R "$repo" --json tagName,assets </dev/null
-    fi
+    local repo=$1 want=$2 path=releases/latest
+    [ -z "$want" ] || path=releases/tags/$want
+    gh api "repos/$repo/$path" </dev/null | jq '{tagName: .tag_name, assets: [.assets[] | {name, digest}]}'
 }
 
 grep '^#' "$lock" >"$out"
