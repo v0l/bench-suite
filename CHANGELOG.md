@@ -1,10 +1,32 @@
-# Changelog
-
-All notable changes to bench suite are listed here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
-[Semantic Versioning](https://semver.org/).
-
 ## [Unreleased]
+
+## [0.10.0] - 2026-12-01
+
+### Added
+- A bootable USB image for x86-64 PCs: the launcher plus every tool on one stick, seeded releases
+  with their source tarballs and agent skills, a persistent data partition, and a "Safe graphics"
+  boot entry for NVIDIA cards. The launcher shows a notice when a newer stick image exists. It
+  boots UEFI only, and the release ships it as `bench-suite-usb-<tag>.img.zst` with its sha256.
+- A Disks page for the image: partitions and filesystems through udisks2, mount and unmount with a
+  polkit rule and a `bench-disks` service, and writes stay disabled on a disk that was not closed
+  cleanly until it is unmounted again. `bench-disks` is a command line for the same on any Linux.
+- A System tab: CPU, memory, network and disks on Linux, macOS and Windows, GPU adapters and CUDA
+  devices with a verdict for each, and `bench-suite --system-report` to print it in the terminal.
+- Secure Boot on the image: the boot chain and NVIDIA modules are signed, the launcher enrolls the
+  key from the EFI partition and shows the enrol steps, and the release notes print the key
+  fingerprint.
+- Windows is built from a matrix job and the installer is tested on a Windows runner, and a `.msi`
+  is published for the suite itself.
+
+### Changed
+- The image desktop is labwc with a taskbar instead of sway.
+- GPU adapters report Vulkan, Metal and DX12 only; OpenGL adapters are left out because they cannot
+  drive the apps, and the CUDA card is not listed a second time under Vulkan.
+- A disk unmounted from the Disks page stays unmounted until it is unplugged and plugged back in.
+
+### Fixed
+- Screen readers and tests find labels on the header and the update banner.
+- The phone layout stacks the header and fits the System tab and the Disks page.
 
 ## [0.9.1] - 2026-11-14
 
@@ -173,7 +195,26 @@ First release.
 - Release checks cached with ETags so they do not run into GitHub's limit, and `GITHUB_TOKEN`
   or `GH_TOKEN` used when set.
 
-[Unreleased]: https://github.com/v0l/bench-suite/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/v0l/bench-suite/compare/v0.9.1...HEAD
+[0.10.0]: https://github.com/v0l/bench-suite/compare/v0.9.1...v0.10.0
+[0.9.1]: https://github.com/v0l/bench-suite/compare/v0.8.5...v0.9.1
+[0.8.5]: https://github.com/v0l/bench-suite/compare/v0.8.4...v0.8.5
+[0.8.4]: https://github.com/v0l/bench-suite/compare/v0.8.3...v0.8.4
+[0.8.3]: https://github.com/v0l/bench-suite/compare/v0.8.2...v0.8.3
+[0.8.2]: https://github.com/v0l/bench-suite/compare/v0.8.1...v0.8.2
+[0.8.1]: https://github.com/v0l/bench-suite/compare/v0.8.0...v0.8.1
+[0.8.0]: https://github.com/v0l/bench-suite/compare/v0.7.2...v0.8.0
+[0.7.2]: https://github.com/v0l/bench-suite/compare/v0.7.1...v0.7.2
+[0.7.1]: https://github.com/v0l/bench-suite/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/v0l/bench-suite/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/v0l/bench-suite/compare/v0.5.1...v0.6.0
+[0.5.1]: https://github.com/v0l/bench-suite/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/v0l/bench-suite/compare/v0.4.3...v0.5.0
+[0.4.3]: https://github.com/v0l/bench-suite/compare/v0.4.2...v0.4.3
+[0.4.2]: https://github.com/v0l/bench-suite/compare/v0.4.1...v0.4.2
+[0.4.1]: https://github.com/v0l/bench-suite/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/v0l/bench-suite/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/v0l/bench-suite/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/v0l/bench-suite/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/v0l/bench-suite/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/v0l/bench-suite/releases/tag/v0.1.0
