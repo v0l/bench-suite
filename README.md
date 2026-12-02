@@ -22,6 +22,7 @@ releases, keeps it up to date, and starts it.
 | [calcbench](https://github.com/v0l/calcbench) | Units, constants and a formula solver for electronics, physics and maths, with a calculator |
 | [cambench](https://github.com/v0l/cambench) | CAM toolpaths from a text file: G-code for grbl, LinuxCNC, Marlin lasers and Fanuc, checked by simulation |
 | [mailbench](https://github.com/v0l/mailbench) | An encrypted, keyboard first mail client with a command line and an agent skill |
+| [inverterbench](https://github.com/v0l/inverterbench) | Reads Victron VE.Bus inverters and chargers and VE.Direct solar chargers and battery monitors, read only |
 
 Every tool keeps its own repo, version and release. The suite only reads them.
 

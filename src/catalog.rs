@@ -251,7 +251,7 @@ fn waveshark(tool: &Tool, target: Target, tag: &str, archive: Archive) -> Option
     Some(Package { name, archive })
 }
 
-pub const TOOLS: [Tool; 17] = [
+pub const TOOLS: [Tool; 18] = [
     Tool {
         name: "gcad",
         title: "gcad",
@@ -720,6 +720,32 @@ pub const TOOLS: [Tool; 17] = [
         opens: Opens::Nothing,
         version_flag: true,
         skill: Some("mailbench"),
+        asset: tagged,
+    },
+    Tool {
+        name: "inverterbench",
+        title: "Inverterbench",
+        tagline: "Read Victron inverters and chargers",
+        blurb: "Reads Victron VE.Bus inverters and chargers over an MK2 or MK3, and VE.Direct \
+                solar chargers and battery monitors, with every setting shown. Read only.",
+        guide: crate::guides::INVERTERBENCH,
+        features: &[
+            "Reads VE.Bus Multi, Quattro and MultiPlus units over an MK2 or MK3 interface",
+            "Reads VE.Direct SmartSolar and BlueSolar MPPT, BMV and SmartShunt over a USB cable",
+            "Shows firmware, state, live values and every setting and flag in a table",
+            "Saves settings to a snapshot file and opens one without a device",
+            "Opens a VE Configure .rvms file and compares two sides setting by setting",
+            "Built in simulators for VE.Bus, MPPT and BMV, and nothing writes to a device",
+        ],
+        cli: &[],
+        cli_bin: "",
+        group: Group::Measure,
+        repo: "v0l/inverterbench",
+        bin: "inverterbench",
+        verb: &[],
+        opens: Opens::Files(&[".rvms"]),
+        version_flag: false,
+        skill: None,
         asset: tagged,
     },
     Tool {

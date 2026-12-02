@@ -189,6 +189,7 @@ fn icon(name: &str) -> &'static [u8] {
         "radio_tool" => include_bytes!("../assets/icons/radio_tool.svg"),
         "agentbench" => include_bytes!("../assets/icons/agentbench.svg"),
         "mailbench" => include_bytes!("../assets/icons/mailbench.svg"),
+        "inverterbench" => include_bytes!("../assets/icons/inverterbench.svg"),
         "ngrind" => include_bytes!("../assets/icons/ngrind.svg"),
         "coldbench" => include_bytes!("../assets/icons/coldbench.svg"),
         _ => include_bytes!("../assets/icons/bench-suite.svg"),

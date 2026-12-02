@@ -230,6 +230,19 @@ keychain or `MAILBENCH_PASSWORD`; never ask for the password on a command line.\
 on and limits to chosen accounts.\n\
 Reach for it when the user wants to read, search, triage or send their mail.";
 
+pub const INVERTERBENCH: &str = "\
+A read only app for Victron power gear. VE.Bus (Multi, Quattro, MultiPlus) is read over an MK2 or \
+MK3 interface, VE.Direct (SmartSolar and BlueSolar MPPT, BMV, SmartShunt) over a VE.Direct to USB \
+cable. It shows each device's firmware, state and live values and every setting and flag.\n\
+Settings can be saved to a snapshot file and opened later without a device, and a VE Configure \
+`.rvms` file opens too. The compare tab lists the settings that differ between two snapshots, a \
+VE Configure file or the live device. `--sim`, `--sim-mppt` and `--sim-bmv` start it on a built in \
+simulator instead of a real port.\n\
+Nothing in it writes to a device yet, and it has not met real hardware. It has no command line \
+for the agent: launch the window for the user, or a snapshot with `--open FILE`.\n\
+Reach for it when the user wants to look at or back up the settings of a Victron inverter, \
+charger or battery monitor.";
+
 pub const CAMBENCH: &str = "\
 CAM toolpaths from a text file: every line of a `.gcam` file is one operation (face, pocket, \
 adaptive, profile, drill, chamfer, engrave, laser cut or raster), planned top to bottom and \

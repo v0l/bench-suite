@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t d">
+  <title id="t">inverterbench</title>
+  <desc id="d">A sine wave over a square wave.</desc>
+  <rect width="64" height="64" rx="14" fill="#0B1014"/>
+  <path d="M10 24C16 12 22 12 28 24S40 36 46 24 52 14 54 20" fill="none" stroke="#FFB020" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M10 50V40H24V50H38V40H54" fill="none" stroke="#8FA3B3" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
