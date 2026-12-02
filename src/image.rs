@@ -99,7 +99,12 @@ pub enum Connectivity {
 
 impl Connectivity {
     pub fn from_nmcli(text: &str) -> Connectivity {
-        match text.trim() {
+        let (state, connectivity) = text.trim().split_once(':').unwrap_or(("", text.trim()));
+        if matches!(state, "disconnected" | "asleep") || state.starts_with("connected (local") {
+            return Connectivity::None;
+        }
+        match connectivity.trim() {
+            "none" if state == "connecting" => Connectivity::Unknown,
             "none" => Connectivity::None,
             "limited" | "portal" => Connectivity::Partial,
             "full" => Connectivity::Full,
@@ -140,7 +145,7 @@ impl Network {
             std::thread::spawn(move || {
                 loop {
                     let now = std::process::Command::new("nmcli")
-                        .args(["-t", "-f", "CONNECTIVITY", "general"])
+                        .args(["-t", "-f", "STATE,CONNECTIVITY", "general"])
                         .output()
                         .ok()
                         .filter(|o| o.status.success())
@@ -158,6 +163,7 @@ impl Network {
         net
     }
 
+    #[cfg(test)]
     pub fn fixed(now: Connectivity) -> Network {
         let net = Network::default();
         net.state.store(now.code(), std::sync::atomic::Ordering::Relaxed);
@@ -252,6 +258,11 @@ mod tests {
     #[test]
     fn nmcli_connectivity_words_map_to_states() {
         assert_eq!(Connectivity::from_nmcli("none\n"), Connectivity::None);
+        assert_eq!(Connectivity::from_nmcli("disconnected:none\n"), Connectivity::None);
+        assert_eq!(Connectivity::from_nmcli("disconnected:unknown\n"), Connectivity::None);
+        assert_eq!(Connectivity::from_nmcli("connected (local only):limited"), Connectivity::None);
+        assert_eq!(Connectivity::from_nmcli("connected:full\n"), Connectivity::Full);
+        assert_eq!(Connectivity::from_nmcli("connecting:none"), Connectivity::Unknown);
         assert_eq!(Connectivity::from_nmcli("full\n"), Connectivity::Full);
         assert_eq!(Connectivity::from_nmcli("portal"), Connectivity::Partial);
         assert_eq!(Connectivity::from_nmcli("limited"), Connectivity::Partial);

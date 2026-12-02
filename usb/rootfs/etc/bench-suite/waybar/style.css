@@ -58,7 +58,7 @@ window#waybar {
 }
 
 #custom-disks,
-#network,
+#tray,
 #clock,
 #custom-power {
     padding: 0 12px;

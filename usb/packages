@@ -64,3 +64,16 @@ shim-helpers-amd64-signed
 systemd-boot
 systemd-boot-efi
 mokutil
+network-manager
+wpasupplicant
+wireless-regdb
+rfkill
+iw
+network-manager-applet
+lxpolkit
+adwaita-icon-theme
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-mediatek
+firmware-misc-nonfree
