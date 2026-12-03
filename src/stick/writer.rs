@@ -57,7 +57,17 @@ pub trait Device: Read + Write + Seek {
 impl Device for File {
     fn settle(&mut self) -> io::Result<()> {
         self.flush()?;
+        #[cfg(target_os = "macos")]
+        let _ = self.sync_all();
+        #[cfg(not(target_os = "macos"))]
         self.sync_all()?;
+        #[cfg(target_os = "macos")]
+        {
+            use std::os::fd::AsRawFd;
+            unsafe {
+                libc::fcntl(self.as_raw_fd(), libc::F_FULLFSYNC);
+            }
+        }
         #[cfg(target_os = "linux")]
         {
             use std::os::fd::AsRawFd;
@@ -173,7 +183,8 @@ fn verify<D: Device>(
             return Err(WriteError::Cancelled);
         }
         let want_now = ((len - seen) as usize).min(MIB);
-        dev.read_exact(&mut buf[..want_now]).map_err(bad)?;
+        let aligned = want_now.div_ceil(BLOCK) * BLOCK;
+        dev.read_exact(&mut buf[..aligned]).map_err(bad)?;
         hash.update(&buf[..want_now]);
         if head.len() < MIB {
             let take = (MIB - head.len()).min(want_now);

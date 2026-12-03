@@ -184,7 +184,7 @@ pub fn open_for_write(device: &str) -> Result<File, String> {
 pub fn open_for_write(device: &str) -> Result<File, String> {
     let n: String = device.chars().filter(|c| c.is_ascii_digit()).collect();
     let script = format!(
-        "$ErrorActionPreference='Stop'; Clear-Disk -Number {n} -RemoveData -RemoveOEM -Confirm:$false"
+        "$ErrorActionPreference='Stop'; Get-Disk -Number {n} | Where-Object PartitionStyle -ne 'RAW' | Clear-Disk -RemoveData -RemoveOEM -Confirm:$false"
     );
     let out = std::process::Command::new("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
@@ -420,7 +420,9 @@ mod tests {
         let image = std::env::var("BENCH_STICK_IMAGE").unwrap();
         let device = std::env::var("BENCH_STICK_LOOP").unwrap();
         assert!(
-            ["/dev/loop", "/dev/rdisk", "\\\\.\\PhysicalDrive"].iter().any(|p| device.starts_with(p))
+            ["/dev/loop", "/dev/rdisk", "\\\\.\\PhysicalDrive"]
+                .iter()
+                .any(|p| device.starts_with(p))
         );
         let dev = open_for_write(&device).unwrap();
         let v = write_image(Path::new(&image), dev, &|| false, &mut |_, _, _| {}).unwrap();
