@@ -6,9 +6,15 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to attach the USB image to, for example v0.10.0
-        required: true
+        description: Existing release tag to attach the USB image to, for example v0.10.0. Ignored by a dry run
+        required: false
+        default: v0.0.0-dry
         type: string
+      dry_run:
+        description: Build everything from the selected branch and publish nothing
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -19,7 +25,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   build:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || inputs.dry_run
     strategy:
       fail-fast: false
       matrix:
@@ -139,7 +145,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ (inputs.dry_run && github.ref) || inputs.tag || github.ref }}
           submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -173,7 +179,7 @@ jobs:
           path: tools
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ (inputs.dry_run && github.ref) || inputs.tag || github.ref }}
           path: src
       - uses: actions/download-artifact@v4
         with:
@@ -182,6 +188,7 @@ jobs:
       - run: tools/usb/install-deps.sh
       - run: chmod +x launcher/bench-suite launcher/bench-disks
       - name: the release exists and the image can be attached
+        if: ${{ !inputs.dry_run }}
         run: |
           git config --global --add safe.directory '*'
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft,tagName
@@ -204,6 +211,7 @@ jobs:
           name: usb-image-evidence
           path: usb-out/evidence
       - name: attach to the release
+        if: ${{ !inputs.dry_run }}
         run: |
           set -euo pipefail
           name=bench-suite-usb-$TAG
