@@ -119,6 +119,15 @@ pick_entry() {
     press down "$2"
     key ret
 }
+pick_row() {
+    local name=$1 pattern=$2 rows
+    shot "$name"
+    rows=$(python3 "$here/mok-row.py" "$out/$name.png" "$pattern" 2>"$out/$name.rows") || fail "no row matching '$pattern' in the picker: $(tr '\n' '|' <"$out/$name.rows")"
+    say "picker row '$pattern' is $rows down"
+    press down "$rows"
+    key ret
+    sleep 1
+}
 report() {
     wait_for "bench-report: secureboot=" 60
     local got
@@ -148,12 +157,8 @@ key ret
 sleep 1
 key ret
 sleep 1
-press down 1
-key ret
-sleep 1
-shot 04-mok-file-pick
-press down 4
-key ret
+pick_row 04a-mok-folder-pick 'BOOT'
+pick_row 04-mok-file-pick 'bench-suite\.der'
 wait_for "View key 0" 20
 sleep 1
 key ret
