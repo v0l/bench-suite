@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-03
+
+### Added
+- New in the catalog: mailbench, inverterbench and vehiclebench, with icons, guides and the
+  mailbench agent skill. They are in the USB image too.
+
+### Fixed
+- The USB image release no longer needs `column` to pin the tool list.
+- The Ubuntu CI job finds the software Vulkan driver under either file name.
+- The release workflow has a `dry_run` input that builds every job, the USB image included, and
+  publishes nothing.
+
 ## [0.10.0] - 2026-12-01
 
 ### Added
@@ -195,7 +207,8 @@ First release.
 - Release checks cached with ETags so they do not run into GitHub's limit, and `GITHUB_TOKEN`
   or `GH_TOKEN` used when set.
 
-[Unreleased]: https://github.com/v0l/bench-suite/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/v0l/bench-suite/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/v0l/bench-suite/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/v0l/bench-suite/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/v0l/bench-suite/compare/v0.8.5...v0.9.1
 [0.8.5]: https://github.com/v0l/bench-suite/compare/v0.8.4...v0.8.5
