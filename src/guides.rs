@@ -243,6 +243,21 @@ for the agent: launch the window for the user, or a snapshot with `--open FILE`.
 Reach for it when the user wants to look at or back up the settings of a Victron inverter, \
 charger or battery monitor.";
 
+pub const VEHICLEBENCH: &str = "\
+Car diagnostics. The suite starts the `vehiclebench-app` window; the `vehiclebench` binary is the \
+command line, and it is the one to use here. It talks to ELM327 and STN adapters over Bluetooth, \
+Wi-Fi or USB, K-line cables, J2534 pass-thru devices, gs_usb and slcan CAN adapters, SocketCAN and \
+DoIP gateways.\n\
+`vehiclebench --sim scan` identifies an adapter and lists the supported PIDs, `read-dtc` lists \
+stored and pending codes with a plain description, `live 0C 0D 05` reads values, `vin`, `freeze`, \
+`readiness` and `tests` read the rest, and `modules` lists every control unit, read only. `uds`, \
+`kwp`, `j2534`, `can`, `doip` and `monitor` reach lower levels. Use `--link` to say where the \
+adapter is, and `--sim` or `--sim-net petrol` to try a command on a built in car with no hardware.\n\
+`clear` and anything else that writes to a control unit is refused unless `--confirm` repeats the \
+ECU address. Never run a write for the user: show them the command and let them decide.\n\
+Reach for it when the user wants to read fault codes, watch live data or list the modules of a \
+vehicle.";
+
 pub const CAMBENCH: &str = "\
 CAM toolpaths from a text file: every line of a `.gcam` file is one operation (face, pocket, \
 adaptive, profile, drill, chamfer, engrave, laser cut or raster), planned top to bottom and \

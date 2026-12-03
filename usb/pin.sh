@@ -56,4 +56,8 @@ grep -v '^#' "$lock" | grep -v '^$' | while read -r name repo _tag bin cli _rest
     echo "$name $tag $asset" >&2
     printf '%s %s %s %s %s %s %s %s %s\n' "$name" "$repo" "$tag" "$bin" "$cli" "$asset" "$sum" "$source" "$src_sum" >>"$out"
 done
-column -t -o ' ' <(grep -v '^#' "$out") | cat <(grep '^#' "$out") - >"$lock"
+align() {
+    awk '{ for (i = 1; i <= NF; i++) { row[NR, i] = $i; if (length($i) > w[i]) w[i] = length($i) } nf[NR] = NF }
+         END { for (r = 1; r <= NR; r++) { line = ""; for (i = 1; i <= nf[r]; i++) line = line (i > 1 ? " " : "") (i < nf[r] ? sprintf("%-" w[i] "s", row[r, i]) : row[r, i]); print line } }'
+}
+{ grep '^#' "$out"; grep -v '^#' "$out" | align; } >"$lock"

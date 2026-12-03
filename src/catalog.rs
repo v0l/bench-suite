@@ -251,7 +251,7 @@ fn waveshark(tool: &Tool, target: Target, tag: &str, archive: Archive) -> Option
     Some(Package { name, archive })
 }
 
-pub const TOOLS: [Tool; 18] = [
+pub const TOOLS: [Tool; 19] = [
     Tool {
         name: "gcad",
         title: "gcad",
@@ -749,6 +749,36 @@ pub const TOOLS: [Tool; 18] = [
         asset: tagged,
     },
     Tool {
+        name: "vehiclebench",
+        title: "Vehiclebench",
+        tagline: "Car diagnostics and live data",
+        blurb: "Reads fault codes and live data through ELM327, K-line, CAN and J2534 dongles, \
+                records sessions, and keeps writes off unless you confirm them.",
+        guide: crate::guides::VEHICLEBENCH,
+        features: &[
+            "Talks to ELM327 and STN adapters over Bluetooth, Wi-Fi and USB, and to K-line cables",
+            "Reads J2534 pass-thru devices, gs_usb and slcan CAN adapters, SocketCAN and DoIP gateways",
+            "Reads and explains fault codes, freeze frames, readiness monitors and live data",
+            "Lists every control unit with its identity and fault count, read only",
+            "Spots clone adapters and records sessions that can be replayed later",
+            "Built in car simulators, so it runs with no dongle and no car",
+            "Writes are off by default and need a typed confirmation for each control unit",
+        ],
+        cli: &[
+            "scan", "read-dtc", "live", "vin", "freeze", "readiness", "tests", "modules", "uds",
+            "battery", "kwp", "sim", "j2534", "can", "doip", "monitor",
+        ],
+        cli_bin: "vehiclebench",
+        group: Group::Measure,
+        repo: "v0l/vehiclebench",
+        bin: "vehiclebench-app",
+        verb: &[],
+        opens: Opens::Nothing,
+        version_flag: false,
+        skill: None,
+        asset: tagged,
+    },
+    Tool {
         name: "ngrind",
         title: "ngrind",
         tagline: "Vanity npubs and proof of work, on the GPU",
@@ -876,6 +906,18 @@ mod tests {
         assert_eq!(
             name("calcbench", Target::LinuxX64, "v0.1.0"),
             "calcbench-v0.1.0-x86_64-unknown-linux-gnu.tar.gz"
+        );
+        assert_eq!(
+            name("vehiclebench", Target::WindowsX64, "v0.1.0"),
+            "vehiclebench-v0.1.0-x86_64-pc-windows-msvc.zip"
+        );
+        assert_eq!(
+            name("mailbench", Target::MacArm64, "v0.1.0"),
+            "mailbench-v0.1.0-aarch64-apple-darwin.tar.gz"
+        );
+        assert_eq!(
+            name("inverterbench", Target::LinuxArm64, "v0.1.0"),
+            "inverterbench-v0.1.0-aarch64-unknown-linux-gnu.tar.gz"
         );
         assert_eq!(
             name("testbench", Target::LinuxX64, "v0.1.0"),

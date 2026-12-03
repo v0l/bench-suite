@@ -49,6 +49,7 @@ pub fn icon(tool: &Tool) -> ImageSource<'static> {
         "agentbench" => egui::include_image!("../assets/icons/agentbench.svg"),
         "mailbench" => egui::include_image!("../assets/icons/mailbench.svg"),
         "inverterbench" => egui::include_image!("../assets/icons/inverterbench.svg"),
+        "vehiclebench" => egui::include_image!("../assets/icons/vehiclebench.svg"),
         "ngrind" => egui::include_image!("../assets/icons/ngrind.svg"),
         "coldbench" => egui::include_image!("../assets/icons/coldbench.svg"),
         _ => egui::include_image!("../assets/icons/bench-suite.svg"),

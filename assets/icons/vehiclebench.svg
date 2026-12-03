@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t d">
+  <title id="t">vehiclebench</title>
+  <desc id="d">A car seen from the side.</desc>
+  <rect width="64" height="64" rx="14" fill="#0B1014"/>
+  <path d="M10 38L14 30Q15 28 18 28L24 28L29 22Q30 21 32 21L42 21Q44 21 45 22L50 28L52 28Q54 28 54 30L54 38Z" fill="none" stroke="#FFB020" stroke-width="3.2" stroke-linejoin="round"/>
+  <circle cx="21" cy="40" r="5" fill="#0B1014" stroke="#FFB020" stroke-width="3.2"/>
+  <circle cx="43" cy="40" r="5" fill="#0B1014" stroke="#FFB020" stroke-width="3.2"/>
