@@ -419,7 +419,9 @@ mod tests {
     fn a_real_loop_device_is_written_and_verified() {
         let image = std::env::var("BENCH_STICK_IMAGE").unwrap();
         let device = std::env::var("BENCH_STICK_LOOP").unwrap();
-        assert!(device.starts_with("/dev/loop"));
+        assert!(
+            ["/dev/loop", "/dev/rdisk", "\\\\.\\PhysicalDrive"].iter().any(|p| device.starts_with(p))
+        );
         let dev = open_for_write(&device).unwrap();
         let v = write_image(Path::new(&image), dev, &|| false, &mut |_, _, _| {}).unwrap();
         println!("verified {} {}", v.bytes, v.sha256);
