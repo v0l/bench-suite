@@ -3,6 +3,10 @@
 ## [0.10.1] - 2026-12-03
 
 ### Added
+- The System tab can make a bootable USB stick on installs that are not the bench image: it
+  downloads the release image, lists only removable drives, asks you to type the drive to confirm,
+  writes it and reports verified only after reading the stick back. Written and read back on a
+  Linux loop device, a macOS disk image and a Windows VHD.
 - New in the catalog: mailbench, inverterbench and vehiclebench, with icons, guides and the
   mailbench agent skill. They are in the USB image too.
 
