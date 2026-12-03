@@ -215,7 +215,7 @@ mod tests {
         (0..len).map(|i| (i.wrapping_mul(31) ^ (i >> 7)) as u8).collect()
     }
 
-    fn target(dir: &PathBuf, len: u64) -> File {
+    fn target(dir: &std::path::Path, len: u64) -> File {
         let f = std::fs::OpenOptions::new()
             .read(true)
             .write(true)

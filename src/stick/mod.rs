@@ -48,6 +48,7 @@ enum Event {
 
 pub struct Stick {
     pub enabled: bool,
+    pub phone: bool,
     pub step: Step,
     pub source: Source,
     pub release: Option<Result<Option<Image>, String>>,
@@ -70,6 +71,7 @@ impl Default for Stick {
     fn default() -> Self {
         Self {
             enabled: false,
+            phone: false,
             step: Step::Idle,
             source: Source::Release,
             release: None,
@@ -96,7 +98,7 @@ impl Stick {
     }
 
     pub fn available(&self) -> Option<&'static str> {
-        os::cannot_write_here()
+        os::cannot_write_here().or(self.phone.then_some(os::PHONE_NOTE))
     }
 
     pub fn latest(&self) -> Option<&Image> {

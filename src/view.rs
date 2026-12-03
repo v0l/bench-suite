@@ -1769,4 +1769,125 @@ mod tests {
             assert!(copied.contains(want), "no {want:?} in {copied}");
         }
     }
+
+    fn stick_drive(id: &str, size: u64, mount: &str, label: &str) -> crate::stick::plan::Drive {
+        use crate::stick::plan::{Drive, Volume};
+        Drive {
+            id: id.into(),
+            device: format!("/dev/{id}"),
+            model: "SanDisk Ultra Fit".into(),
+            size,
+            bus: "USB".into(),
+            removable: true,
+            volumes: vec![Volume {
+                mount: mount.into(),
+                label: label.into(),
+                free: Some(size / 3),
+            }],
+            holds: Vec::new(),
+            users: Vec::new(),
+        }
+    }
+
+    fn stick_in(name: &str) -> crate::stick::Stick {
+        use crate::stick::fetch::Image;
+        use crate::stick::writer::{Phase, Verified};
+        use crate::stick::{Source, Step, Stick};
+        let image = Image {
+            tag: "v0.11.0".into(),
+            name: "bench-suite-usb-v0.11.0.img.zst".into(),
+            url: "https://example.invalid/i".into(),
+            bytes: 1_053_460_724,
+            sha256: None,
+            sha256_url: None,
+            page: "https://example.invalid/r".into(),
+        };
+        let mut s = Stick::default();
+        s.enabled = true;
+        s.release = Some(Ok(Some(image)));
+        s.source = Source::Release;
+        s.drives = vec![
+            stick_drive("sda", 32_000_000_000, "/run/media/me/PHOTOS", "PHOTOS"),
+            stick_drive("sdb", 16_000_000_000, "/run/media/me/BENCH", ""),
+        ];
+        s.image = Some("bench-suite-usb-v0.11.0.img.zst".into());
+        s.unpacked = Some(1_823_000_000);
+        match name {
+            "idle" => {}
+            "downloading" => s.step = Step::Downloading { done: 412_000_000, total: 1_053_460_724 },
+            "choosing" => {
+                s.step = Step::Choosing;
+                s.choose("sdb");
+            }
+            "confirm" => {
+                s.step = Step::Choosing;
+                s.choose("sdb");
+                s.ask_confirm();
+            }
+            "writing" => {
+                s.choose("sdb");
+                s.step = Step::Writing {
+                    phase: Phase::Verifying,
+                    done: 900_000_000,
+                    total: 1_823_000_000,
+                }
+            }
+            "done" => {
+                s.step = Step::Done(Verified { bytes: 1_823_000_000, sha256: "ab".repeat(32) })
+            }
+            "failed" => {
+                s.step = Step::Failed("the drive refused the write: Input/output error".into())
+            }
+            "phone" => s.phone = true,
+            _ => unreachable!(),
+        }
+        s
+    }
+
+    #[test]
+    fn the_usb_stick_panel_fits_phone_and_desktop_in_every_state() {
+        use crate::machine::gpu::tests::workstation;
+        let wants = [
+            ("idle", "make a bootable usb stick", "v0.11.0"),
+            ("downloading", "392.9 mib", "stop"),
+            ("choosing", "sandisk ultra fit", "continue"),
+            ("confirm", "this erases the drive", "write"),
+            ("writing", "reading back", "do not unplug"),
+            ("done", "verified", "open the docs page"),
+            ("failed", "not done", "start over"),
+            ("phone", "cannot write to drives", "download page"),
+        ];
+        for (state, a, b) in wants {
+            for size in [[1280.0, 1500.0], [390.0, 2400.0]] {
+                let mut shown = system_hub(workstation(), false);
+                shown.system.stick = stick_in(state);
+                let mut h = render(shown, size);
+                let text = painted(&h).to_lowercase();
+                assert!(text.contains(a) && text.contains(b), "{state} {size:?}: {text}");
+                let screen = Rect::from_min_size(Pos2::ZERO, vec2(size[0], size[1]));
+                for (t, rect, _) in header_labels_all(&h) {
+                    assert!(
+                        rect.right() <= screen.right() + 0.5,
+                        "{state} {size:?}: {t:?} runs off the right edge {rect:?}"
+                    );
+                }
+                let dir = std::env::var("BENCH_SHOTS")
+                    .unwrap_or_else(|_| std::env::temp_dir().display().to_string());
+                h.render()
+                    .unwrap()
+                    .save(format!("{dir}/stick-{state}-{}x{}.png", size[0], size[1]))
+                    .unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn the_usb_stick_panel_is_absent_on_the_image() {
+        use crate::machine::gpu::tests::workstation;
+        let mut shown = system_hub(workstation(), true);
+        shown.system.stick = stick_in("idle");
+        shown.system.stick.enabled = false;
+        let h = render(shown, [1280.0, 1500.0]);
+        assert!(!painted(&h).to_lowercase().contains("bootable usb stick"));
+    }
 }

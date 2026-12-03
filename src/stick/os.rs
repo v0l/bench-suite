@@ -7,10 +7,11 @@ use std::path::Path;
 
 pub const HELPER_FLAG: &str = "--write-stick";
 
+pub const PHONE_NOTE: &str =
+    "Phones and tablets cannot write to drives. Download the image and write it from a computer.";
+
 pub fn cannot_write_here() -> Option<&'static str> {
-    cfg!(target_os = "android").then_some(
-        "Phones and tablets cannot write to drives. Download the image and write it from a computer.",
-    )
+    cfg!(target_os = "android").then_some(PHONE_NOTE)
 }
 
 pub fn privilege_note() -> &'static str {
@@ -411,6 +412,17 @@ mod tests {
         let ok = follow(&report, || None, &|| false, &mut |_, _, _| {}).unwrap();
         assert_eq!(ok.bytes, 10);
         std::fs::remove_file(report).unwrap();
+    }
+
+    #[test]
+    #[ignore = "writes the zstd image named in BENCH_STICK_IMAGE to the loop device in BENCH_STICK_LOOP"]
+    fn a_real_loop_device_is_written_and_verified() {
+        let image = std::env::var("BENCH_STICK_IMAGE").unwrap();
+        let device = std::env::var("BENCH_STICK_LOOP").unwrap();
+        assert!(device.starts_with("/dev/loop"));
+        let dev = open_for_write(&device).unwrap();
+        let v = write_image(Path::new(&image), dev, &|| false, &mut |_, _, _| {}).unwrap();
+        println!("verified {} {}", v.bytes, v.sha256);
     }
 
     #[test]
