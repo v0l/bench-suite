@@ -13,14 +13,21 @@ mod machine;
 mod page;
 mod skills;
 mod source;
+mod stick;
 mod system;
 mod view;
 
 #[cfg(test)]
 pub(crate) static GPU_INSTANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+fn stick_helper() -> Option<i32> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    (args.first().map(String::as_str) == Some(stick::HELPER_FLAG))
+        .then(|| stick::run_helper(&args[1..]))
+}
+
 fn main() -> eframe::Result<()> {
-    if let Some(code) = agent::run_helper().or_else(machine::run_report) {
+    if let Some(code) = agent::run_helper().or_else(machine::run_report).or_else(stick_helper) {
         std::process::exit(code);
     }
     let mut viewport = egui::ViewportBuilder::default()

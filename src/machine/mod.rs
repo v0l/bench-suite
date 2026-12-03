@@ -339,6 +339,7 @@ pub struct System {
     pub facts: Option<Facts>,
     pub gpus: Option<Gpus>,
     pub copied: Option<Instant>,
+    pub stick: crate::stick::Stick,
     busy: bool,
     probing: bool,
     listed: Option<Instant>,
@@ -354,6 +355,7 @@ impl Default for System {
             facts: None,
             gpus: None,
             copied: None,
+            stick: crate::stick::Stick::default(),
             busy: false,
             probing: false,
             listed: None,
@@ -365,7 +367,7 @@ impl Default for System {
 
 impl System {
     pub fn new() -> Self {
-        Self { live: true, ..Self::default() }
+        Self { live: true, stick: crate::stick::Stick::new(), ..Self::default() }
     }
 
     pub fn poll(&mut self, ctx: &egui::Context) {
@@ -381,6 +383,7 @@ impl System {
             self.gpus = Some(gpus);
             self.probing = false;
         }
+        self.stick.poll(ctx, self.open && self.live);
         if !self.open || !self.live {
             return;
         }

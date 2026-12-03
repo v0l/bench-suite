@@ -74,6 +74,8 @@ impl System {
         };
         pair(ui, &mut |ui| cpu_card(ui, &facts), &mut |ui| ram_card(ui, &facts));
         ui.add_space(8.0);
+        self.stick.show(ui);
+        ui.add_space(8.0);
         pair(ui, &mut |ui| net_card(ui, &facts), &mut |ui| {
             if disks_card(ui, &facts, disks_tab) {
                 acts.push(SystemAct::OpenDisks);

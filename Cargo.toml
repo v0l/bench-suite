@@ -31,6 +31,17 @@ bench-disks = { path = "crates/bench-disks", default-features = false }
 cudarc = { version = "0.19.10", default-features = false, features = ["std", "driver", "nvrtc", "dynamic-loading", "cuda-13000"] }
 if-addrs = "0.15"
 pollster = "1"
+zstd = "0.13"
+ureq = "3.4"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+bench-disks = { path = "crates/bench-disks", features = ["udisks"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
 [workspace]
 members = ["crates/bench-disks"]

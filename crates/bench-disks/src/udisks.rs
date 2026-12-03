@@ -15,6 +15,13 @@ const ENCRYPTED: &str = "org.freedesktop.UDisks2.Encrypted";
 const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
 pub const DIRTY_KEY: &str = "BENCH_DISKS_DIRTY";
 
+const O_EXCL: i32 = 0o200;
+
+pub fn block_object(device: &str) -> String {
+    let name = device.rsplit('/').next().unwrap_or(device);
+    format!("{ROOT}/block_devices/{name}")
+}
+
 type Props = HashMap<String, OwnedValue>;
 type Objects = HashMap<OwnedObjectPath, HashMap<String, Props>>;
 type ConfigItem = (String, HashMap<String, OwnedValue>);
@@ -151,6 +158,20 @@ impl Udisks2 {
 
     fn proxy(&self, object: &str, iface: &'static str) -> io::Result<Proxy<'_>> {
         Proxy::new(&self.conn, DEST, object.to_string(), iface).map_err(err)
+    }
+
+    pub fn unmount_device(&self, device: &str) -> io::Result<()> {
+        let fs = self.proxy(&block_object(device), FILESYSTEM)?;
+        let options: HashMap<&str, Value> = HashMap::new();
+        fs.call_method("Unmount", &(options,)).map(|_| ()).map_err(err)
+    }
+
+    pub fn open_for_write(&self, device: &str) -> io::Result<std::fs::File> {
+        let block = self.proxy(&block_object(device), BLOCK)?;
+        let options: HashMap<&str, Value> = HashMap::from([("flags", Value::from(O_EXCL))]);
+        let fd: zbus::zvariant::OwnedFd =
+            block.call("OpenDevice", &("rw", options)).map_err(err)?;
+        Ok(std::fs::File::from(std::os::fd::OwnedFd::from(fd)))
     }
 
     fn quiet() -> HashMap<&'static str, Value<'static>> {
