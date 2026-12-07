@@ -68,6 +68,18 @@ One cause each, to file in the app's own project (the audit session could not fi
 
 `src/catalog.rs` holds asset naming, not versions: every tool's tag is read from its latest release at run time. All 20 asset name patterns match the published assets today. The pinned versions are in `usb/tools.lock` (read by the USB image build), and only one line is behind: bench-suite is pinned at v0.9.1 while v0.10.1 is out. After any release above, `usb/pin.sh` refreshes the lock.
 
+## Prepared releases
+
+Nothing is tagged, pushed or published. Branches are local worktrees.
+
+| App | Branch | Worktree | Version | Gates run |
+|---|---|---|---|---|
+| radio_tool | `release-0.6.1` (2 commits) | `/mnt/data/tmp/rel-radio_tool` | 0.6.1 | Linux x86_64: release build with `--locked`, `cargo test --workspace` all pass, changelog notes extract; macOS arm64 on the Mac: release build, `.app` with Info.plist 0.6.1, ad hoc codesign, `.dmg`; Windows x86_64 on the Windows box: release build, `radio_tool.exe --version` prints 0.6.1 (the `.msi` step was not run, wix is not installed there) |
+| battery-control | `release-0.2.1` (1 commit) | `/mnt/data/tmp/rel-battery-control` | 0.2.1 | Linux x86_64: release build with `--locked`, `.deb` built with Version 0.2.1 and the udev rules inside, `test-rules.sh` ok, `cargo test --workspace` all pass, changelog notes extract. The Android versionCode and the Info.plist values derive from Cargo (0.2.1 gives code 201 and the plists take the version by substitution), so no other file needed a bump. The Android, macOS and Windows jobs were not run locally. |
+| bench-suite USB lock | `refresh-tools-lock` (1 commit) | `/mnt/data/tmp/rel-tools-lock` | none | `usb/pin.sh` ran against GitHub; only the bench-suite line changed, v0.9.1 to v0.10.1 |
+
+Not prepared: coldbench (its own issue fixes CI and changelog headings first, then prepares 0.3.1). After radio_tool and battery-control are tagged, run `usb/pin.sh` again so the lock picks up 0.6.1 and 0.2.1.
+
 ## After the releases are cut
 
 The website sync (`bun run sync` in benchsuite-site) must be rerun so the site reads the new releases.
