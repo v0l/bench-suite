@@ -10,6 +10,8 @@ use egui_bench::update::replace;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 fn on_path(name: &str) -> bool {
     let Some(path) = std::env::var_os("PATH") else { return false };
@@ -21,6 +23,29 @@ pub fn linux_format() -> Option<Archive> {
     if !cfg!(target_os = "linux") {
         return None;
     }
+    static CACHE: Mutex<Option<(Instant, Option<Archive>)>> = Mutex::new(None);
+    remembered(&CACHE, Instant::now(), scan_format)
+}
+
+const FORMAT_TTL: Duration = Duration::from_secs(60);
+
+fn remembered(
+    cache: &Mutex<Option<(Instant, Option<Archive>)>>,
+    now: Instant,
+    scan: impl FnOnce() -> Option<Archive>,
+) -> Option<Archive> {
+    let mut slot = cache.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, format)) = *slot
+        && now.saturating_duration_since(at) < FORMAT_TTL
+    {
+        return format;
+    }
+    let format = scan();
+    *slot = Some((now, format));
+    format
+}
+
+fn scan_format() -> Option<Archive> {
     if !agent_running() {
         return None;
     }
@@ -291,6 +316,24 @@ mod tests {
 
     fn has(names: &'static [&'static str]) -> impl Fn(&str) -> bool {
         move |n| names.contains(&n)
+    }
+
+    #[test]
+    fn the_package_format_is_scanned_once_per_minute_not_per_frame() {
+        let cache = Mutex::new(None);
+        let start = Instant::now();
+        let scans = std::cell::Cell::new(0);
+        let scan = || {
+            scans.set(scans.get() + 1);
+            Some(Archive::Deb)
+        };
+        for frame in 0..500u32 {
+            let now = start + Duration::from_millis(16 * u64::from(frame));
+            assert_eq!(remembered(&cache, now, scan), Some(Archive::Deb));
+        }
+        assert_eq!(scans.get(), 1);
+        remembered(&cache, start + Duration::from_secs(61), scan);
+        assert_eq!(scans.get(), 2);
     }
 
     #[test]
