@@ -228,6 +228,7 @@ impl Hub {
 
     pub fn checking(&self) -> bool {
         matches!(self.suite.state(), State::Checking)
+            || !crate::system::format_known()
             || self.slots.iter().any(|s| matches!(s.updater.state(), State::Checking))
     }
 
@@ -249,6 +250,7 @@ impl Hub {
     }
 
     pub(crate) fn check(&mut self, ctx: &egui::Context) {
+        crate::system::refresh_format(ctx);
         self.suite.check(ctx);
         for slot in &self.slots {
             slot.updater.check(ctx);
@@ -549,8 +551,12 @@ impl Hub {
             match act {
                 Act::Launch(i, path) => self.launch(i, path),
                 Act::Forget(i) => self.slots[i].recent.clear(),
-                Act::Install(i) => self.install(ctx, i),
+                Act::Install(i) => {
+                    crate::system::refresh_format(ctx);
+                    self.install(ctx, i)
+                }
                 Act::InstallAll => {
+                    crate::system::refresh_format(ctx);
                     for i in 0..self.slots.len() {
                         if self.slots[i].wants_install(self.target) {
                             self.install(ctx, i);

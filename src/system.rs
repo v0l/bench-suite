@@ -11,38 +11,82 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
 
 fn on_path(name: &str) -> bool {
     let Some(path) = std::env::var_os("PATH") else { return false };
     std::env::split_paths(&path).any(|d| d.join(name).is_file())
 }
 
-/// The package format this Linux machine installs, if it can install one at all.
+pub struct FormatProbe {
+    state: Mutex<Probed>,
+    scan: fn() -> Option<Archive>,
+}
+
+#[derive(Clone, Copy)]
+struct Probed {
+    known: Option<Option<Archive>>,
+    running: bool,
+}
+
+impl FormatProbe {
+    pub const fn new(scan: fn() -> Option<Archive>) -> FormatProbe {
+        FormatProbe { state: Mutex::new(Probed { known: None, running: false }), scan }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Probed> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn known(&self) -> Option<Option<Archive>> {
+        self.lock().known
+    }
+
+    pub fn searching(&self) -> bool {
+        let state = self.lock();
+        state.running && state.known.is_none()
+    }
+
+    pub fn refresh(&'static self, done: impl FnOnce() + Send + 'static) {
+        {
+            let mut state = self.lock();
+            if state.running {
+                return;
+            }
+            state.running = true;
+        }
+        let spawned = std::thread::Builder::new().name("format-probe".into()).spawn(move || {
+            let found = (self.scan)();
+            let mut state = self.lock();
+            state.known = Some(found);
+            state.running = false;
+            drop(state);
+            done();
+        });
+        if spawned.is_err() {
+            self.lock().running = false;
+        }
+    }
+}
+
+static FORMAT: FormatProbe = FormatProbe::new(scan_format);
+
+pub fn refresh_format(ctx: &egui::Context) {
+    if cfg!(target_os = "linux") {
+        let ctx = ctx.clone();
+        FORMAT.refresh(move || ctx.request_repaint());
+    }
+}
+
+pub fn format_known() -> bool {
+    !cfg!(target_os = "linux") || !FORMAT.searching()
+}
+
+/// The package format this Linux machine installs, as last found by the background probe.
 pub fn linux_format() -> Option<Archive> {
     if !cfg!(target_os = "linux") {
         return None;
     }
-    static CACHE: Mutex<Option<(Instant, Option<Archive>)>> = Mutex::new(None);
-    remembered(&CACHE, Instant::now(), scan_format)
-}
-
-const FORMAT_TTL: Duration = Duration::from_secs(60);
-
-fn remembered(
-    cache: &Mutex<Option<(Instant, Option<Archive>)>>,
-    now: Instant,
-    scan: impl FnOnce() -> Option<Archive>,
-) -> Option<Archive> {
-    let mut slot = cache.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((at, format)) = *slot
-        && now.saturating_duration_since(at) < FORMAT_TTL
-    {
-        return format;
-    }
-    let format = scan();
-    *slot = Some((now, format));
-    format
+    FORMAT.known().flatten()
 }
 
 fn scan_format() -> Option<Archive> {
@@ -56,6 +100,7 @@ fn agent_running() -> bool {
     let Ok(procs) = fs::read_dir("/proc") else { return true };
     procs
         .flatten()
+        .filter(|p| p.file_name().as_encoded_bytes().iter().all(u8::is_ascii_digit))
         .filter_map(|p| fs::read_to_string(p.path().join("comm")).ok())
         .any(|comm| is_agent(comm.trim()))
 }
@@ -313,27 +358,57 @@ fn children(dir: &Path) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{Duration, Instant};
 
     fn has(names: &'static [&'static str]) -> impl Fn(&str) -> bool {
         move |n| names.contains(&n)
     }
 
-    #[test]
-    fn the_package_format_is_scanned_once_per_minute_not_per_frame() {
-        let cache = Mutex::new(None);
-        let start = Instant::now();
-        let scans = std::cell::Cell::new(0);
-        let scan = || {
-            scans.set(scans.get() + 1);
-            Some(Archive::Deb)
-        };
-        for frame in 0..500u32 {
-            let now = start + Duration::from_millis(16 * u64::from(frame));
-            assert_eq!(remembered(&cache, now, scan), Some(Archive::Deb));
+    static COUNTED: FormatProbe = FormatProbe::new(counted_scan);
+    static SCANS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    static SCAN_THREAD: Mutex<Option<std::thread::ThreadId>> = Mutex::new(None);
+    static RELEASE: Mutex<bool> = Mutex::new(false);
+
+    fn counted_scan() -> Option<Archive> {
+        SCANS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        *SCAN_THREAD.lock().unwrap() = Some(std::thread::current().id());
+        while !*RELEASE.lock().unwrap() {
+            std::thread::sleep(Duration::from_millis(5));
         }
-        assert_eq!(scans.get(), 1);
-        remembered(&cache, start + Duration::from_secs(61), scan);
-        assert_eq!(scans.get(), 2);
+        Some(Archive::Deb)
+    }
+
+    #[test]
+    fn a_frame_never_runs_or_waits_for_the_format_scan() {
+        let frame = Instant::now();
+        for _ in 0..1000 {
+            assert_eq!(COUNTED.known(), None);
+            COUNTED.refresh(|| {});
+        }
+        assert!(frame.elapsed() < Duration::from_millis(500), "a frame waited on the scan");
+        while SCANS.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_ne!(*SCAN_THREAD.lock().unwrap(), Some(std::thread::current().id()));
+        assert_eq!(COUNTED.known(), None);
+        *RELEASE.lock().unwrap() = true;
+        while COUNTED.known().is_none() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(COUNTED.known(), Some(Some(Archive::Deb)));
+        for _ in 0..1000 {
+            assert_eq!(COUNTED.known(), Some(Some(Archive::Deb)));
+        }
+        assert_eq!(SCANS.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn a_frame_reading_the_format_does_no_scan_work() {
+        let frame = Instant::now();
+        for _ in 0..200 {
+            let _ = linux_format();
+        }
+        assert!(frame.elapsed() < Duration::from_millis(100), "{:?}", frame.elapsed());
     }
 
     #[test]
