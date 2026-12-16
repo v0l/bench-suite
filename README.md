@@ -123,12 +123,15 @@ and `GITHUB_TOKEN` or `GH_TOKEN` is used when set.
 
 ## Logging
 
-Every install, update, download, verify and launch step is written to one
-rotating log in the data folder (`bench-suite.log`, five files of 5 MB by
-default, set with `log.max_bytes` and `log.keep`). It carries the startup block
-(version, platform, install root and log path), a duration for every step, and
-a panic with its location. Tokens from `GITHUB_TOKEN`, `GH_TOKEN` and the agent
-key are replaced before anything is written.
+Every install, update, download, verify, launch and removal step is written to
+one rotating log in the data folder (`bench-suite.log`). It carries the startup
+block (version, platform, install root and log path), a duration for every
+step, and a panic with its location. Tokens from `GITHUB_TOKEN`, `GH_TOKEN` and
+the agent key are replaced before anything is written. Each file holds
+`log.max_bytes` and five of them are kept (`log.keep`). The default size is not
+guessed: every run records how many bytes it wrote (`log.run_bytes`) and the
+default is that times the kept count, so the log always holds about five runs,
+measured on this machine, at whatever level it runs.
 
 The level is `info` by default. Set it with `BENCH_SUITE_LOG=debug`, with
 `bench-suite log level debug`, or from the settings window. Read it with
@@ -141,6 +144,8 @@ seed and the headless `config` commands' file:
 bench-suite config list
 bench-suite config get source.keep
 bench-suite config set log.level debug
+bench-suite config export settings.toml
+bench-suite config import settings.toml
 ```
 
 `BENCH_SUITE_ROOT` puts every file the suite writes under one folder, which is

@@ -1,14 +1,16 @@
 use log4rs::append::Append;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 pub const ENV_LEVEL: &str = "BENCH_SUITE_LOG";
 pub const ENV_ROOT: &str = "BENCH_SUITE_ROOT";
 pub const LOG_FILE: &str = "bench-suite.log";
 
-const DEFAULT_MAX_BYTES: u64 = 5 * 1024 * 1024;
-const DEFAULT_KEEP: u32 = 5;
+pub const KEEP_DEFAULT: u32 = 5;
 const PATTERN: &str = "{m}{n}";
+
+static BYTES: AtomicU64 = AtomicU64::new(0);
 
 static REDACT: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
 
@@ -35,7 +37,10 @@ impl log::Log for Guard {
             return;
         }
         if let Some(appender) = APPENDER.get() {
-            let _ = appender.append(&log::Record::builder().args(format_args!("{}", redact(&record.args().to_string()))).level(record.level()).target(record.target()).build());
+            let line = redact(&record.args().to_string());
+            BYTES.fetch_add(line.len() as u64 + 1, Ordering::Relaxed);
+            let args = format_args!("{line}");
+            let _ = appender.append(&log::Record::builder().args(args).level(record.level()).target(record.target()).build());
         }
     }
 
@@ -107,17 +112,57 @@ pub fn path() -> PathBuf {
     crate::install::base_dir().join(LOG_FILE)
 }
 
+pub fn written() -> u64 {
+    BYTES.load(Ordering::Relaxed)
+}
+
+pub fn note_run() {
+    let bytes = written();
+    if bytes > 0 {
+        let _ = crate::config::set("log.run_bytes", &bytes.to_string());
+    }
+}
+
+pub fn finish() {
+    log::Log::flush(&Guard);
+    note_run();
+}
+
+fn recorded_run_bytes() -> u64 {
+    crate::config::get("log.run_bytes")
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0)
+}
+
+fn default_max_bytes() -> u64 {
+    let per_run = recorded_run_bytes().max(written()).max(1);
+    per_run.saturating_mul(KEEP_DEFAULT as u64).max(startup_text().len() as u64)
+}
+
+fn startup_text() -> String {
+    format!(
+        "bench suite {} starting on {} {} | root {} | log {}",
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        crate::install::root().display(),
+        path().display()
+    )
+}
+
 fn appender(path: &Path) -> Result<log4rs::append::rolling_file::RollingFileAppender, String> {
     let max_bytes = crate::config::get("log.max_bytes")
         .ok()
         .flatten()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(DEFAULT_MAX_BYTES);
+        .unwrap_or_else(default_max_bytes);
     let keep = crate::config::get("log.keep")
         .ok()
         .flatten()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(DEFAULT_KEEP as u64) as u32;
+        .unwrap_or(KEEP_DEFAULT as u64) as u32;
     let pattern = path.with_file_name(format!(
         "{}.{{}}.log",
         path.file_stem().map(|s| s.to_string_lossy()).unwrap_or_default()
@@ -156,6 +201,16 @@ pub fn setup() {
         log::Level::Trace => log::LevelFilter::Trace,
     });
     log::set_logger(&Guard).map(|()| install_panic_hook()).ok();
+}
+
+#[cfg(test)]
+pub fn install_for_test() {
+    setup();
+}
+
+#[cfg(test)]
+pub fn written_bytes() -> u64 {
+    BYTES.load(Ordering::Relaxed)
 }
 
 fn install_panic_hook() {
@@ -197,18 +252,12 @@ pub fn tail(lines: usize) -> Vec<String> {
 }
 
 pub fn startup() {
-    log::info!(
-        "bench suite {} starting on {} {} | root {} | log {}",
-        env!("CARGO_PKG_VERSION"),
-        std::env::consts::OS,
-        std::env::consts::ARCH,
-        crate::install::root().display(),
-        path().display()
-    );
+    log::info!("{}", startup_text());
     if let Some(seed) = crate::image::seed() {
         log::info!("usb image seed {}", seed.display());
     }
     log::debug!("cache {}", crate::install::cache().display());
+    note_run();
 }
 
 pub struct Span {
@@ -344,6 +393,24 @@ mod tests {
         assert_eq!(parse_level("warn"), Some(log::Level::Warn));
         assert_eq!(parse_level("WARNING"), Some(log::Level::Warn));
         assert_eq!(parse_level("nonsense"), None);
+    }
+
+    #[test]
+    fn the_rotation_size_is_derived_from_the_bytes_a_run_writes() {
+        let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let root = scratch("derived");
+        unsafe {
+            std::env::set_var(ENV_ROOT, &root);
+            crate::config::set("log.run_bytes", "8000").unwrap();
+        }
+        let derived = default_max_bytes();
+        assert_eq!(derived, 8000 * KEEP_DEFAULT as u64, "the size is the run bytes times the kept count");
+        assert!(derived > startup_text().len() as u64);
+        unsafe {
+            crate::config::set("log.max_bytes", "").unwrap();
+            std::env::remove_var(ENV_ROOT);
+        }
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

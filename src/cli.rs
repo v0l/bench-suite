@@ -10,6 +10,8 @@ bench suite commands:
   bench-suite config list             every setting and its value
   bench-suite config get KEY          one setting
   bench-suite config set KEY VALUE    change one setting
+  bench-suite config export FILE      copy every setting to FILE
+  bench-suite config import FILE      read settings from FILE into the store
   bench-suite --system-report         the machine report
   bench-suite --version               the suite version
 
@@ -170,8 +172,41 @@ fn config_command(args: &[String], as_json: bool) -> i32 {
                 }
             }
         }
+        "export" => {
+            let Some(to) = args.get(1) else {
+                eprintln!("bench-suite: config export needs a file to write");
+                return 2;
+            };
+            match crate::config::export(Path::new(to)) {
+                Err(e) => {
+                    eprintln!("bench-suite: {e}");
+                    1
+                }
+                Ok(()) => {
+                    print(&format!("the settings are in {to}"), as_json);
+                    0
+                }
+            }
+        }
+        "import" => {
+            let Some(from) = args.get(1) else {
+                eprintln!("bench-suite: config import needs a file to read");
+                return 2;
+            };
+            match crate::config::import(Path::new(from)) {
+                Err(e) => {
+                    eprintln!("bench-suite: {e}");
+                    1
+                }
+                Ok(()) => {
+                    log::info!("config imported from {}", from);
+                    print(&format!("the settings in {from} are in use"), as_json);
+                    0
+                }
+            }
+        }
         _ => {
-            eprintln!("bench-suite: config takes list, get or set");
+            eprintln!("bench-suite: config takes list, get, set, export or import");
             2
         }
     }
@@ -246,6 +281,30 @@ mod tests {
         let bundle = root.join("bundle");
         assert_eq!(run(&args(&["log-export", bundle.to_str().unwrap()])), Some(0));
         assert!(bundle.join("bench-suite-logs.txt").is_file());
+        unsafe {
+            std::env::remove_var(crate::log::ENV_ROOT);
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_settings_export_and_import_round_trip() {
+        let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let root = std::env::temp_dir().join(format!("bench-config-io-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        unsafe {
+            std::env::set_var(crate::log::ENV_ROOT, &root);
+        }
+        crate::config::set("source.keep", "1").unwrap();
+        let out = root.join("settings.toml");
+        assert_eq!(run(&args(&["config", "export", out.to_str().unwrap()])), Some(0));
+        assert!(out.is_file());
+        crate::config::set("source.keep", "0").unwrap();
+        assert_eq!(run(&args(&["config", "import", out.to_str().unwrap()])), Some(0));
+        assert_eq!(crate::config::get("source.keep").unwrap().as_deref(), Some("1"));
+        let bad = root.join("bad.toml");
+        std::fs::write(&bad, "nope = 1\n").unwrap();
+        assert_eq!(run(&args(&["config", "import", bad.to_str().unwrap()])), Some(1));
         unsafe {
             std::env::remove_var(crate::log::ENV_ROOT);
         }

@@ -425,7 +425,7 @@ mod tests {
     #[test]
     #[ignore = "installs the tool named in BENCH_TOOL the way the launcher does"]
     fn the_named_tool_installs_the_way_the_launcher_does() {
-        crate::log::setup();
+        crate::log::install_for_test();
         crate::log::watch_secrets(&["GITHUB_TOKEN", "GH_TOKEN"]);
         let target = Target::host().unwrap();
         let name = std::env::var("BENCH_TOOL").unwrap();
@@ -450,6 +450,12 @@ mod tests {
         println!("exe: {:?}", installed(tool).or_else(|| portable(tool)));
         println!("home: {}", home(tool).display());
         println!("log: {}", crate::log::path().display());
+        let written = crate::log::written_bytes();
+        println!("log bytes this run: {written}");
+        if written > 0 {
+            let derived = written * crate::log::KEEP_DEFAULT as u64;
+            println!("derived rotation size for {written} bytes over {} runs: {derived}", crate::log::KEEP_DEFAULT);
+        }
         for line in crate::log::tail(400) {
             for name in ["GITHUB_TOKEN", "GH_TOKEN"] {
                 if let Ok(token) = std::env::var(name)

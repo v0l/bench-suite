@@ -1,11 +1,12 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub const FILE: &str = "config.toml";
 
-const KEYS: [(&str, &str); 7] = [
+const KEYS: [(&str, &str); 8] = [
     ("log.level", "info"),
-    ("log.max_bytes", "5242880"),
+    ("log.max_bytes", ""),
     ("log.keep", "5"),
+    ("log.run_bytes", ""),
     ("source.keep", "1"),
     ("filter", "all"),
     ("agent.open", "0"),
@@ -42,7 +43,9 @@ pub fn parse(text: &str) -> Result<Vec<(String, String)>, String> {
         if key == "log.level" && crate::log::parse_level(&value).is_none() {
             return Err(format!("log.level {value:?} is not error, warn, info, debug or trace"));
         }
-        if (key == "log.max_bytes" || key == "log.keep") && value.parse::<u64>().is_err() {
+        if (key == "log.max_bytes" || key == "log.keep" || key == "log.run_bytes")
+            && !(value.is_empty() || value.parse::<u64>().is_ok())
+        {
             return Err(format!("{key} {value:?} is not a number"));
         }
         if key == "filter" && !matches!(value.as_str(), "all" | "installed" | "updates" | "missing") {
@@ -76,6 +79,23 @@ pub fn write(pairs: &[(String, String)]) -> Result<(), String> {
 pub fn get(key: &str) -> Result<Option<String>, String> {
     let key = key.to_string();
     Ok(read().into_iter().find(|(k, _)| *k == key).map(|(_, v)| v))
+}
+
+pub fn export(to: &Path) -> Result<(), String> {
+    let text = std::fs::read_to_string(path()).map_err(|e| format!("{}: {e}", path().display()))?;
+    std::fs::write(to, text).map_err(|e| format!("{}: {e}", to.display()))
+}
+
+pub fn import(from: &Path) -> Result<(), String> {
+    let text = std::fs::read_to_string(from).map_err(|e| format!("{}: {e}", from.display()))?;
+    let pairs = parse(&text)?;
+    let mut all = read();
+    for (key, value) in pairs {
+        all.retain(|(k, _)| *k != key);
+        all.push((key, value));
+    }
+    all.sort_by(|a, b| a.0.cmp(&b.0));
+    write(&all)
 }
 
 pub fn set(key: &str, value: &str) -> Result<(), String> {

@@ -21,14 +21,14 @@ mod system;
 mod view;
 
 #[cfg(test)]
+pub(crate) static GPU_INSTANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[cfg(test)]
 pub(crate) mod test_support {
     use std::sync::Mutex;
 
     pub static ENV_LOCK: Mutex<()> = Mutex::new(());
 }
-
-#[cfg(test)]
-pub(crate) static GPU_INSTANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn stick_helper(args: &[String]) -> Option<i32> {
     (args.first().map(String::as_str) == Some(stick::HELPER_FLAG))
@@ -40,9 +40,11 @@ fn main() -> eframe::Result<()> {
     log::watch_secrets(&["GITHUB_TOKEN", "GH_TOKEN", "OPENAI_API_KEY", "BENCH_SUITE_TOKEN"]);
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(code) = cli::run(&args) {
+        log::finish();
         std::process::exit(code);
     }
     if let Some(code) = agent::run_helper().or_else(machine::run_report).or_else(|| stick_helper(&args)) {
+        log::finish();
         std::process::exit(code);
     }
     log::startup();
