@@ -441,10 +441,7 @@ mod tests {
         println!("{} {} via {}", tool.name, release.version, package.name);
         let scratch = std::env::temp_dir().join(format!("bench-suite-test-{}", tool.name));
         let started = Instant::now();
-        let file = download(&asset, &scratch, |got, total| {
-            log::debug!("downloaded {} of {} bytes", got, total.max(1));
-        })
-        .unwrap();
+        let file = download(&asset, &scratch, |_, _| {}).unwrap();
         log::info!("downloaded {} in {:?}", asset.name, started.elapsed());
         place(tool, target, &package, &release.version, &file).unwrap();
         let warning = keep_source(tool, &release);

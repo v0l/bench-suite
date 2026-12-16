@@ -29,14 +29,13 @@ fn print(text: &str, as_json: bool) {
 }
 
 pub fn run(args: &[String]) -> Option<i32> {
-    let mut args = args.iter();
-    let command = args.next()?.as_str();
-    let as_json = args.any(|a| a == "--json");
-    let rest: Vec<String> = args.filter(|&a| a != "--json").cloned().collect();
+    let command = args.first()?.as_str();
+    let as_json = args.iter().any(|a| a == "--json");
+    let rest: Vec<String> = args.iter().skip(1).filter(|a| *a != "--json").cloned().collect();
     let code = match command {
         "log" => log_command(&rest, as_json),
         "config" => config_command(&rest, as_json),
-        "log-export" => match rest.get(1) {
+        "log-export" => match rest.first() {
             None => {
                 eprintln!("bench-suite: log-export needs a folder");
                 2
@@ -219,6 +218,32 @@ mod tests {
         assert!(run(&args(&["log", "path"])).is_some());
         assert!(run(&args(&["log", "sideways"])).is_some());
         assert!(run(&args(&["log"])).is_some());
+    }
+
+    #[test]
+    fn the_commands_reach_their_own_branch() {
+        let root = std::env::temp_dir().join(format!("bench-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        unsafe {
+            std::env::set_var(crate::log::ENV_ROOT, &root);
+        }
+        assert_eq!(run(&args(&["config", "set", "source.keep", "1"])), Some(0));
+        assert_eq!(run(&args(&["config", "get", "source.keep"])), Some(0));
+        assert_eq!(crate::config::get("source.keep").unwrap().as_deref(), Some("1"));
+        assert_eq!(run(&args(&["config", "set", "log.level", "sideways"])), Some(1));
+        assert_eq!(run(&args(&["log", "level", "debug"])), Some(0));
+        assert_eq!(crate::log::level(), Some(log::Level::Debug));
+        assert_eq!(run(&args(&["log", "level", "info"])), Some(0));
+        let out = root.join("tail.txt");
+        assert_eq!(run(&args(&["log", "export", out.to_str().unwrap()])), Some(0));
+        assert!(out.is_file());
+        let bundle = root.join("bundle");
+        assert_eq!(run(&args(&["log-export", bundle.to_str().unwrap()])), Some(0));
+        assert!(bundle.join("bench-suite-logs.txt").is_file());
+        unsafe {
+            std::env::remove_var(crate::log::ENV_ROOT);
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

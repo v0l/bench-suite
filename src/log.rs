@@ -148,7 +148,6 @@ pub fn setup() {
         }
         Err(e) => eprintln!("bench-suite: the log file {} could not be opened: {e}", path().display()),
     }
-    let _ = log::set_logger(&Guard);
     log::set_max_level(match wanted_level() {
         log::Level::Error => log::LevelFilter::Error,
         log::Level::Warn => log::LevelFilter::Warn,
@@ -156,7 +155,7 @@ pub fn setup() {
         log::Level::Debug => log::LevelFilter::Debug,
         log::Level::Trace => log::LevelFilter::Trace,
     });
-    install_panic_hook();
+    log::set_logger(&Guard).map(|()| install_panic_hook()).ok();
 }
 
 fn install_panic_hook() {
@@ -172,12 +171,22 @@ fn install_panic_hook() {
             .map(|s| s.to_string())
             .or_else(|| info.payload().downcast_ref::<String>().cloned())
             .unwrap_or_else(|| "a panic".to_string());
-        log::error!("panic at {location}: {}", redact(&message));
+        let line = format!("panic at {location}: {}", redact(&message));
+        write_line(&line);
         if std::env::var_os("RUST_BACKTRACE").is_some() {
-            log::error!("backtrace:\n{}", std::backtrace::Backtrace::force_capture());
+            write_line(&std::backtrace::Backtrace::force_capture().to_string());
         }
         previous(info);
     }));
+}
+
+fn write_line(line: &str) {
+    if let Some(appender) = APPENDER.get() {
+        let args = format_args!("{line}");
+        let record = log::Record::builder().args(args).level(log::Level::Error).build();
+        let _ = appender.append(&record);
+        appender.flush();
+    }
 }
 
 pub fn tail(lines: usize) -> Vec<String> {
