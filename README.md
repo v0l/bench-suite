@@ -128,10 +128,15 @@ one rotating log in the data folder (`bench-suite.log`). It carries the startup
 block (version, platform, install root and log path), a duration for every
 step, and a panic with its location. Tokens from `GITHUB_TOKEN`, `GH_TOKEN` and
 the agent key are replaced before anything is written. Each file holds
-`log.max_bytes` and five of them are kept (`log.keep`). The default size is not
-guessed: every run records how many bytes it wrote (`log.run_bytes`) and the
-default is that times the kept count, so the log always holds about five runs,
-measured on this machine, at whatever level it runs.
+`log.max_bytes` and a number of them are kept (`log.keep`, set in the settings
+screen or with `config set`). The default kept count is not guessed either: it
+is read from how many tools the launcher manages, a quarter of them with a floor
+of two, so the log always covers a round of installs. The default size is the
+larger of the bytes the last run wrote (`log.run_bytes`) and a measured install
+(8322 bytes at debug for one calcbench install, recorded by the install test),
+times the kept count, with the startup block as the floor so a run is never
+split. The log always holds about that many runs, measured on this machine, at
+whatever level it runs.
 
 The level is `info` by default. Set it with `BENCH_SUITE_LOG=debug`, with
 `bench-suite log level debug`, or from the settings window. Read it with

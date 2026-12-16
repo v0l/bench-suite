@@ -990,11 +990,15 @@ impl Hub {
                 ui.add_space(8.0);
                 let default = crate::log::keep_default();
                 let mut keep = self.keep_logs.unwrap_or(default);
-                ui.horizontal(|ui| {
-                    ui.label(legend("log files kept"));
+                let narrow = ui.available_width() < 340.0;
+                ui.horizontal_wrapped(|ui| {
+                    if !narrow {
+                        ui.label(legend("log files kept"));
+                    }
                     let response = ui.add(
                         egui::Slider::new(&mut keep, crate::log::KEEP_MIN..=default + 5)
-                            .max_decimals(0),
+                            .max_decimals(0)
+                            .text(if narrow { "kept" } else { "log files kept" }),
                     );
                     if response.changed() && let Err(e) = crate::config::set("log.keep", &keep.to_string()) {
                         log::warn!("the kept log count could not be saved: {e}");
