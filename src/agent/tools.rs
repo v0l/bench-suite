@@ -26,6 +26,9 @@ yourself and run it again; do not hand the user a design you have not checked. U
 own docs subcommand when you need a reference the skill does not give.\n\
 - source unpacks the kept source code of an installed tool and tells you where it is and how to \
 build it, so a request to change a tool is done on its real code.\n\
+- When an install or update fails, read log_tail for the exact step and reason before \
+saying anything else. settings and set_setting read and change the launcher's settings, \
+such as the log level or whether source is kept.\n\
 - launch opens the tool's window for the user on a file in the workspace. Do it when there is \
 something to look at, not as a step in the work.\n\
 - run_tool takes an argument list, not a command line, and only the subcommands listed below. For \
@@ -92,6 +95,40 @@ pub fn tools() -> Vec<Entry> {
             |_, cx| async move {
                 cx.ask("check_updates", Value::Null).await.map(|v| v.to_string())
             },
+        ),
+        Entry::plain(
+            "log_path",
+            "Where the launcher's log file is and the level it logs at.",
+            |_, cx| async move { cx.ask("log_path", Value::Null).await.map(|v| v.to_string()) },
+        ),
+        Entry::new(
+            "log_tail",
+            "The last lines of the launcher's log: every install, update, download, verify \
+             and launch step with its duration. Read it after a failure to see what happened.",
+            object(
+                json!({ "lines": { "type": "integer", "description": "How many lines, default 40" } }),
+                &[],
+            ),
+            |args, cx| async move { cx.ask("log_tail", args).await.map(|v| v.to_string()) },
+        ),
+        Entry::plain(
+            "settings",
+            "The launcher's settings: whether source is kept with every install, whether the \
+             agent page is open, the tool filter and the log level.",
+            |_, cx| async move { cx.ask("settings", Value::Null).await.map(|v| v.to_string()) },
+        ),
+        Entry::new(
+            "set_setting",
+            "Change one launcher setting: source.keep, agent.open, filter or log.level. \
+             Changes the window at once and is kept.",
+            object(
+                json!({
+                    "key": string("One of source.keep, agent.open, filter, log.level"),
+                    "value": string("The new value, such as debug for log.level"),
+                }),
+                &["key", "value"],
+            ),
+            |args, cx| async move { cx.ask("set_setting", args).await.map(|v| v.to_string()) },
         ),
         Entry::new(
             "install",
@@ -199,7 +236,7 @@ mod tests {
     #[test]
     fn every_suite_tool_has_a_name_a_sentence_and_an_object_schema() {
         let kit = super::super::Suite::default().toolkit().clone();
-        assert_eq!(kit.len(), 7);
+        assert_eq!(kit.len(), 11);
         assert!(kit.problems(&agent_core::local::NAMES).is_empty());
     }
 

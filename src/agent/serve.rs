@@ -180,6 +180,35 @@ impl Hub {
                 self.say(&what, false);
                 Ok(Handled::Now(Ok(json!({ "launched": what }))))
             }
+            "log_path" => Ok(Handled::Now(Ok(json!({
+                "path": crate::log::path().display().to_string(),
+                "level": crate::log::level().map(crate::log::level_text),
+            })))),
+            "log_tail" => {
+                let lines = args
+                    .get("lines")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(40)
+                    .min(5000) as usize;
+                let tail = crate::log::tail(lines);
+                Ok(Handled::Now(Ok(json!({
+                    "path": crate::log::path().display().to_string(),
+                    "lines": tail,
+                }))))
+            }
+            "settings" => Ok(Handled::Now(Ok(self.settings_json()))),
+            "set_setting" => {
+                let key = args
+                    .get("key")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "missing `key`".to_string())?;
+                let value = args
+                    .get("value")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "missing `value`".to_string())?;
+                self.set_setting(key, value)?;
+                Ok(Handled::Now(Ok(json!({ "set": key, "value": value }))))
+            }
             other => Err(format!("no tool called {other}")),
         }
     }
