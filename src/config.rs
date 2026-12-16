@@ -118,20 +118,21 @@ mod tests {
 
     #[test]
     fn set_keeps_the_other_settings_and_replaces_the_old_value() {
-        let dir = scratch("set");
-        let real = path();
-        let saved = real.clone();
-        let _ = fs::remove_file(&saved);
-        fs::create_dir_all(real.parent().unwrap()).unwrap();
+        let root = scratch("set");
+        unsafe {
+            std::env::set_var(crate::log::ENV_ROOT, &root);
+        }
         write(&[("log.level".to_string(), "info".to_string())]).unwrap();
         set("source.keep", "0").unwrap();
         set("source.keep", "1").unwrap();
-        let text = fs::read_to_string(&saved).unwrap();
+        let text = fs::read_to_string(path()).unwrap();
         assert!(text.contains("source.keep = 1"), "{text}");
         assert!(text.contains("log.level = info"), "{text}");
         assert_eq!(get("source.keep").unwrap().as_deref(), Some("1"));
         assert_eq!(get("nothing.here").unwrap(), None);
-        fs::remove_file(&saved).unwrap();
-        let _ = dir;
+        unsafe {
+            std::env::remove_var(crate::log::ENV_ROOT);
+        }
+        let _ = fs::remove_dir_all(&root);
     }
 }

@@ -32,7 +32,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     let mut args = args.iter();
     let command = args.next()?.as_str();
     let as_json = args.any(|a| a == "--json");
-    let rest: Vec<String> = args.cloned().filter(|a| a != "--json").collect();
+    let rest: Vec<String> = args.filter(|&a| a != "--json").cloned().collect();
     let code = match command {
         "log" => log_command(&rest, as_json),
         "config" => config_command(&rest, as_json),
@@ -131,7 +131,7 @@ fn config_command(args: &[String], as_json: bool) -> i32 {
                     Err(e) => text.push_str(&format!("# {key}: {e}\n")),
                 }
             }
-            print(&text.trim_end(), as_json);
+            print(text.trim_end(), as_json);
             0
         }
         "get" => {

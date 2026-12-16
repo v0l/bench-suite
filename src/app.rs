@@ -202,7 +202,7 @@ impl Hub {
             ),
         };
         hub.check(&cc.egui_ctx);
-        if let Some(storage) = cc.storage.as_deref() {
+        if let Some(storage) = cc.storage {
             hub.seed_from_config(storage);
         }
         hub

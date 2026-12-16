@@ -976,10 +976,10 @@ impl Hub {
                     (log::Level::Trace, "trace", None),
                 ];
                 segments(ui, &mut level, &levels);
-                if crate::log::level() != Some(level) {
-                    if let Err(e) = crate::config::set("log.level", crate::log::level_text(level)) {
-                        log::warn!("the log level could not be saved: {e}");
-                    }
+                if crate::log::level() != Some(level)
+                    && let Err(e) = crate::config::set("log.level", crate::log::level_text(level))
+                {
+                    log::warn!("the log level could not be saved: {e}");
                 }
                 note(
                     ui,
