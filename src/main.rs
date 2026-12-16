@@ -21,6 +21,13 @@ mod system;
 mod view;
 
 #[cfg(test)]
+pub(crate) mod test_support {
+    use std::sync::Mutex;
+
+    pub static ENV_LOCK: Mutex<()> = Mutex::new(());
+}
+
+#[cfg(test)]
 pub(crate) static GPU_INSTANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn stick_helper(args: &[String]) -> Option<i32> {

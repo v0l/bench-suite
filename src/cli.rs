@@ -205,9 +205,7 @@ pub fn export_bundle(dir: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
-
-    static LOCK: Mutex<()> = Mutex::new(());
+    use crate::test_support::ENV_LOCK as LOCK;
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
@@ -237,7 +235,10 @@ mod tests {
         assert_eq!(crate::config::get("source.keep").unwrap().as_deref(), Some("1"));
         assert_eq!(run(&args(&["config", "set", "log.level", "sideways"])), Some(1));
         assert_eq!(run(&args(&["log", "level", "debug"])), Some(0));
-        assert_eq!(crate::log::level(), Some(log::Level::Debug));
+        let now = crate::log::level()
+            .map(crate::log::level_text)
+            .unwrap_or("none");
+        assert_eq!(now, "debug", "the level did not take: {now}");
         assert_eq!(run(&args(&["log", "level", "info"])), Some(0));
         let out = root.join("tail.txt");
         assert_eq!(run(&args(&["log", "export", out.to_str().unwrap()])), Some(0));
@@ -253,12 +254,20 @@ mod tests {
 
     #[test]
     fn the_bundle_collects_the_logs_and_the_settings() {
-        let dir = std::env::temp_dir().join(format!("bench-export-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let out = dir.join("bundle");
-        assert!(export_bundle(&out).is_ok());
+        let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let root = std::env::temp_dir().join(format!("bench-export-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        unsafe {
+            std::env::set_var(crate::log::ENV_ROOT, &root);
+        }
+        let out = root.join("bundle");
+        let made = export_bundle(&out);
+        unsafe {
+            std::env::remove_var(crate::log::ENV_ROOT);
+        }
+        assert!(made.is_ok(), "{made:?}");
         assert!(out.join("bench-suite-logs.txt").is_file());
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
