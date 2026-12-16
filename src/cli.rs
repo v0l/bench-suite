@@ -205,6 +205,9 @@ pub fn export_bundle(dir: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+
+    static LOCK: Mutex<()> = Mutex::new(());
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
@@ -212,6 +215,7 @@ mod tests {
 
     #[test]
     fn the_help_lists_every_command_and_an_unknown_one_exits() {
+        let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         assert!(HELP.contains("log path"));
         assert!(HELP.contains("config get"));
         assert!(HELP.contains("BENCH_SUITE_ROOT"));
@@ -222,6 +226,7 @@ mod tests {
 
     #[test]
     fn the_commands_reach_their_own_branch() {
+        let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let root = std::env::temp_dir().join(format!("bench-cli-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         unsafe {

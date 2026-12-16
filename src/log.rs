@@ -254,6 +254,9 @@ impl Drop for Span {
 mod tests {
     use super::*;
     use std::fs;
+    use std::sync::Mutex;
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     fn scratch(label: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("bench-log-{label}-{}", std::process::id()));
@@ -308,6 +311,7 @@ mod tests {
 
     #[test]
     fn a_registered_secret_never_reaches_the_log() {
+        let _held = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let root = scratch("canary");
         let secret = format!("bench-sentinel-{}", std::process::id());
         unsafe {

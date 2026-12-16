@@ -95,6 +95,9 @@ pub fn known() -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     fn scratch(label: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("bench-config-{label}-{}", std::process::id()));
@@ -118,6 +121,7 @@ mod tests {
 
     #[test]
     fn set_keeps_the_other_settings_and_replaces_the_old_value() {
+        let _held = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let root = scratch("set");
         unsafe {
             std::env::set_var(crate::log::ENV_ROOT, &root);
