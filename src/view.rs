@@ -1372,6 +1372,23 @@ mod tests {
     }
 
     #[test]
+    fn the_settings_window_offers_the_log_level_at_both_widths() {
+        for size in [[1280.0, 800.0], [390.0, 844.0]] {
+            let mut shown = hub();
+            shown.settings_open = true;
+            let mut h = render(shown, size);
+            let text = painted(&h);
+            for want in ["settings", "error", "warn", "info", "debug", "trace", "open the log folder"] {
+                assert!(text.contains(want), "{size:?}: {want} missing from {text}");
+            }
+            let image = h.render().unwrap();
+            let dir = std::env::var("BENCH_SHOTS")
+                .unwrap_or_else(|_| std::env::temp_dir().display().to_string());
+            image.save(format!("{dir}/settings-{}x{}.png", size[0], size[1])).unwrap();
+        }
+    }
+
+    #[test]
     fn a_failed_install_reads_retry_and_shows_the_error() {
         let (url, _) = counting_server();
         let idle = render(hub(), [1280.0, 800.0]);
