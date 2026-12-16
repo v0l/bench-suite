@@ -20,8 +20,10 @@ mod stick;
 mod system;
 mod view;
 
-#[cfg(test)]
-pub(crate) static GPU_INSTANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+fn stick_helper(args: &[String]) -> Option<i32> {
+    (args.first().map(String::as_str) == Some(stick::HELPER_FLAG))
+        .then(|| stick::run_helper(&args[1..]))
+}
 
 #[cfg(test)]
 pub(crate) mod test_support {
@@ -30,10 +32,8 @@ pub(crate) mod test_support {
     pub static ENV_LOCK: Mutex<()> = Mutex::new(());
 }
 
-fn stick_helper(args: &[String]) -> Option<i32> {
-    (args.first().map(String::as_str) == Some(stick::HELPER_FLAG))
-        .then(|| stick::run_helper(&args[1..]))
-}
+#[cfg(test)]
+pub(crate) static GPU_INSTANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn main() -> eframe::Result<()> {
     log::setup();
