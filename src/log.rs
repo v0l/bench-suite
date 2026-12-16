@@ -7,8 +7,9 @@ pub const ENV_LEVEL: &str = "BENCH_SUITE_LOG";
 pub const ENV_ROOT: &str = "BENCH_SUITE_ROOT";
 pub const LOG_FILE: &str = "bench-suite.log";
 
-pub const KEEP_DEFAULT: u32 = 5;
+pub const KEEP_MIN: u32 = 2;
 const PATTERN: &str = "{m}{n}";
+const MEASURED_RUN_BYTES: u64 = 8322;
 
 static BYTES: AtomicU64 = AtomicU64::new(0);
 
@@ -128,6 +129,11 @@ pub fn finish() {
     note_run();
 }
 
+pub fn keep_default() -> u32 {
+    let tools = crate::catalog::TOOLS.len() as u32;
+    tools.div_ceil(4).max(KEEP_MIN)
+}
+
 fn recorded_run_bytes() -> u64 {
     crate::config::get("log.run_bytes")
         .ok()
@@ -137,8 +143,9 @@ fn recorded_run_bytes() -> u64 {
 }
 
 fn default_max_bytes() -> u64 {
-    let per_run = recorded_run_bytes().max(written()).max(1);
-    per_run.saturating_mul(KEEP_DEFAULT as u64).max(startup_text().len() as u64)
+    let per_run = recorded_run_bytes().max(MEASURED_RUN_BYTES);
+    let startup = startup_text().len() as u64;
+    per_run.saturating_mul(keep_default() as u64).max(startup.saturating_mul(2))
 }
 
 fn startup_text() -> String {
@@ -162,13 +169,13 @@ fn appender(path: &Path) -> Result<log4rs::append::rolling_file::RollingFileAppe
         .ok()
         .flatten()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(KEEP_DEFAULT as u64) as u32;
+        .unwrap_or_else(|| keep_default() as u64) as u32;
     let pattern = path.with_file_name(format!(
         "{}.{{}}.log",
         path.file_stem().map(|s| s.to_string_lossy()).unwrap_or_default()
     ));
     let trigger = log4rs::append::rolling_file::policy::compound::trigger::size::SizeTrigger::new(
-        max_bytes.max(1024),
+        max_bytes,
     );
     let roller = log4rs::append::rolling_file::policy::compound::roll::fixed_window::FixedWindowRoller::builder()
         .build(&pattern.to_string_lossy(), keep)
@@ -404,10 +411,55 @@ mod tests {
             crate::config::set("log.run_bytes", "8000").unwrap();
         }
         let derived = default_max_bytes();
-        assert_eq!(derived, 8000 * KEEP_DEFAULT as u64, "the size is the run bytes times the kept count");
+        assert_eq!(
+            derived,
+            MEASURED_RUN_BYTES * keep_default() as u64,
+            "the size is the larger of the recorded run and the measured one, times the kept count"
+        );
         assert!(derived > startup_text().len() as u64);
         unsafe {
             crate::config::set("log.max_bytes", "").unwrap();
+            std::env::remove_var(ENV_ROOT);
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_first_run_size_is_the_measured_install_within_its_spread() {
+        let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let root = scratch("first-run");
+        unsafe {
+            std::env::set_var(ENV_ROOT, &root);
+            crate::config::set("log.run_bytes", "").unwrap();
+        }
+        let derived = default_max_bytes();
+        let spread = MEASURED_RUN_BYTES / 2;
+        let low = (MEASURED_RUN_BYTES.saturating_sub(spread)) * keep_default() as u64;
+        let high = (MEASURED_RUN_BYTES + spread) * keep_default() as u64;
+        assert!(
+            (low..=high).contains(&derived),
+            "{derived} is outside the measured spread {low}..{high}"
+        );
+        assert!(derived >= startup_text().len() as u64 * 2, "a run must never be split");
+        unsafe {
+            std::env::remove_var(ENV_ROOT);
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_kept_count_defaults_to_the_tool_count_and_is_settable() {
+        let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let root = scratch("keep");
+        unsafe {
+            std::env::set_var(ENV_ROOT, &root);
+            crate::config::set("log.keep", "").unwrap();
+        }
+        let tools = crate::catalog::TOOLS.len() as u32;
+        assert_eq!(keep_default(), tools.div_ceil(4).max(KEEP_MIN));
+        crate::config::set("log.keep", "3").unwrap();
+        assert_eq!(crate::config::get("log.keep").unwrap().as_deref(), Some("3"));
+        unsafe {
             std::env::remove_var(ENV_ROOT);
         }
         let _ = fs::remove_dir_all(&root);

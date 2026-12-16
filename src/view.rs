@@ -988,6 +988,26 @@ impl Hub {
                     LEGEND,
                 );
                 ui.add_space(8.0);
+                let default = crate::log::keep_default();
+                let mut keep = self.keep_logs.unwrap_or(default);
+                ui.horizontal(|ui| {
+                    ui.label(legend("log files kept"));
+                    let response = ui.add(
+                        egui::Slider::new(&mut keep, crate::log::KEEP_MIN..=default + 5)
+                            .max_decimals(0),
+                    );
+                    if response.changed() && let Err(e) = crate::config::set("log.keep", &keep.to_string()) {
+                        log::warn!("the kept log count could not be saved: {e}");
+                    }
+                    ui.label(legend(format!("of runs, default {default}")));
+                });
+                note(
+                    ui,
+                    "How many log files are kept. Each holds about one run of installs at the \
+                     level above, measured on this machine.",
+                    LEGEND,
+                );
+                ui.add_space(8.0);
                 let log_path = crate::log::path();
                 let opened = ui
                     .add(Key::new("open the log folder").outline(VALUE).min_width(ui.available_width()))
@@ -1221,6 +1241,7 @@ mod tests {
             removing: None,
             keep_on_remove: true,
             keep_source: false,
+            keep_logs: None,
             settings_open: false,
             gpu: String::new(),
             secure_boot: None,

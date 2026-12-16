@@ -453,8 +453,11 @@ mod tests {
         let written = crate::log::written_bytes();
         println!("log bytes this run: {written}");
         if written > 0 {
-            let derived = written * crate::log::KEEP_DEFAULT as u64;
-            println!("derived rotation size for {written} bytes over {} runs: {derived}", crate::log::KEEP_DEFAULT);
+            let derived = written * crate::log::keep_default() as u64;
+            println!(
+                "derived rotation size for {written} bytes over {} runs: {derived}",
+                crate::log::keep_default()
+            );
         }
         for line in crate::log::tail(400) {
             for name in ["GITHUB_TOKEN", "GH_TOKEN"] {

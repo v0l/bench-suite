@@ -122,6 +122,7 @@ pub struct Hub {
     pub keep_on_remove: bool,
     pub keep_source: bool,
     pub settings_open: bool,
+    pub keep_logs: Option<u32>,
     pub gpu: String,
     pub secure_boot: Option<crate::image::SecureBoot>,
     pub network: crate::image::Network,
@@ -188,6 +189,7 @@ impl Hub {
                 .and_then(|s| s.get_string(KEEP_SOURCE_KEY))
                 .is_none_or(|v| v != "0"),
             settings_open: false,
+            keep_logs: None,
             gpu,
             secure_boot,
             network: crate::image::Network::watch(&cc.egui_ctx),
@@ -663,6 +665,9 @@ impl Hub {
             if let Some(value) = get("source.keep") {
                 self.keep_source = value != "0";
             }
+            if let Some(value) = get("log.keep").and_then(|v| v.parse().ok()) {
+                self.keep_logs = Some(value);
+            }
             if let Some(value) = get("agent.open") {
                 self.agent.open = value == "1";
             }
@@ -709,6 +714,16 @@ impl Hub {
             "log.level" => {
                 crate::log::parse_level(value)
                     .ok_or_else(|| format!("log.level {value:?} is not error, warn, info, debug or trace"))?;
+            }
+            "log.keep" => {
+                let count: u32 = value
+                    .parse()
+                    .ok()
+                    .filter(|n| *n >= crate::log::KEEP_MIN)
+                    .ok_or_else(|| {
+                        format!("log.keep {value:?} is not a number of runs, {} or more", crate::log::KEEP_MIN)
+                    })?;
+                self.keep_logs = Some(count);
             }
             other => return Err(format!("unknown setting {other:?}")),
         }
