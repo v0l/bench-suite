@@ -25,16 +25,6 @@ fn stick_helper(args: &[String]) -> Option<i32> {
         .then(|| stick::run_helper(&args[1..]))
 }
 
-#[cfg(test)]
-pub(crate) mod test_support {
-    use std::sync::Mutex;
-
-    pub static ENV_LOCK: Mutex<()> = Mutex::new(());
-}
-
-#[cfg(test)]
-pub(crate) static GPU_INSTANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 fn main() -> eframe::Result<()> {
     log::setup();
     log::watch_secrets(&["GITHUB_TOKEN", "GH_TOKEN", "OPENAI_API_KEY", "BENCH_SUITE_TOKEN"]);
@@ -60,4 +50,12 @@ fn main() -> eframe::Result<()> {
     }
     let opts = eframe::NativeOptions { viewport, ..Default::default() };
     eframe::run_native("bench-suite", opts, Box::new(|cc| Ok(Box::new(app::Hub::new(cc)))))
+}
+
+#[cfg(test)]
+pub(crate) mod test_support {
+    use std::sync::Mutex;
+
+    pub static ENV_LOCK: Mutex<()> = Mutex::new(());
+    pub static GPU_INSTANCE: Mutex<()> = Mutex::new(());
 }

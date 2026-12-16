@@ -1336,7 +1336,7 @@ mod tests {
             new.instance_descriptor.flags = egui_wgpu::wgpu::InstanceFlags::empty();
         }
         let mut h = {
-            let _vulkan = crate::GPU_INSTANCE.lock().unwrap_or_else(|e| e.into_inner());
+            let _vulkan = crate::test_support::GPU_INSTANCE.lock().unwrap_or_else(|e| e.into_inner());
             Harness::builder().with_size(size).wgpu_setup(setup).build_ui_state(
                 |ui, hub: &mut Hub| {
                     egui_bench::theme::install(ui.ctx());
