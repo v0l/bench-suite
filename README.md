@@ -121,6 +121,46 @@ GitHub answers 60 unauthenticated checks an hour. The last answer for each tool
 is kept and asked about again with its ETag, which does not count against that,
 and `GITHUB_TOKEN` or `GH_TOKEN` is used when set.
 
+## Logging
+
+Every install, update, download, verify and launch step is written to one
+rotating log in the data folder (`bench-suite.log`, five files of 5 MB by
+default, set with `log.max_bytes` and `log.keep`). It carries the startup block
+(version, platform, install root and log path), a duration for every step, and
+a panic with its location. Tokens from `GITHUB_TOKEN`, `GH_TOKEN` and the agent
+key are replaced before anything is written.
+
+The level is `info` by default. Set it with `BENCH_SUITE_LOG=debug`, with
+`bench-suite log level debug`, or from the settings window. Read it with
+`bench-suite log tail 200`, `bench-suite log path`, `bench-suite log export
+OUT` or `bench-suite log-export FOLDER` for a bug report bundle. The GUI keeps
+its settings in its own store; `config.toml` beside the log is the one time
+seed and the headless `config` commands' file:
+
+```
+bench-suite config list
+bench-suite config get source.keep
+bench-suite config set log.level debug
+```
+
+`BENCH_SUITE_ROOT` puts every file the suite writes under one folder, which is
+how the tests and an agent try an install without touching the real one.
+
+The logging stack is the standard `log` facade with `log4rs` for the file, and
+only what no library gives is written here: the redaction, the startup block,
+the panic hook and the step spans. The candidates compared:
+
+| library | licence | last release | platforms | build cost |
+|---|---|---|---|---|
+| log4rs (picked) | MIT OR Apache-2.0 | 1.4.0, Sep 2025 | Linux, macOS, Windows | pulls chrono, serde_yaml and typemap; about 30 crates |
+| tracing-appender | MIT | 0.2.6, Dec 2026 | Linux, macOS, Windows | needs the tracing stack, not the `log` facade the suite uses |
+| fern | MIT | 0.7.1, Dec 2024 | any Rust target | no rotation at all, so a home made one would be needed |
+
+log4rs was picked because it is the only one that does rotation by size with a
+kept count itself, works with the `log` facade and runs on all three desktop
+platforms the suite ships to. Its cost is the extra dependency tree, accepted
+for not writing rotation by hand.
+
 ## Adding a tool
 
 Add an entry to `TOOLS` in `src/catalog.rs`: its repo, binary, the arguments

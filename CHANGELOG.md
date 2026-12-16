@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+### Added
+- Every install, update, download, verify, launch and removal step is logged with its duration to
+  a rotating file (`bench-suite log path|tail|export|level`), with a startup block, a panic hook
+  and token redaction. The file part is log4rs on the standard `log` facade.
+- Headless commands for the launcher's own settings and log: `bench-suite config list|get|set`
+  and `bench-suite log-export FOLDER`. `BENCH_SUITE_ROOT` moves every file the suite writes under
+  one folder. The agent can read the log and change the settings with `log_tail`, `log_path`,
+  `settings` and `set_setting`.
+
 ## [0.10.1] - 2026-12-03
 
 ### Added
