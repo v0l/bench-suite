@@ -131,7 +131,7 @@ impl eframe::App for Hub {
         self.toast(&ctx);
         crate::image::announce_first_frame();
         self.confirm_removal(&ctx, &mut acts);
-        self.settings(&ctx);
+        self.settings(&ctx, &mut acts);
         self.apply(&ctx, acts);
         agent_ui::serve(self, &ctx);
         self.browse(&ctx);
@@ -948,7 +948,7 @@ impl Hub {
         }
     }
 
-    fn settings(&mut self, ctx: &egui::Context) {
+    fn settings(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
         if !self.settings_open {
             return;
         }
@@ -966,6 +966,35 @@ impl Hub {
                      rebuild it without GitHub.",
                     LEGEND,
                 );
+                ui.add_space(8.0);
+                let mut level = crate::log::level().unwrap_or(log::Level::Info);
+                let levels = [
+                    (log::Level::Error, "error", None),
+                    (log::Level::Warn, "warn", None),
+                    (log::Level::Info, "info", None),
+                    (log::Level::Debug, "debug", None),
+                    (log::Level::Trace, "trace", None),
+                ];
+                segments(ui, &mut level, &levels);
+                if crate::log::level() != Some(level) {
+                    if let Err(e) = crate::config::set("log.level", crate::log::level_text(level)) {
+                        log::warn!("the log level could not be saved: {e}");
+                    }
+                }
+                note(
+                    ui,
+                    "Every step of an install, update or removal is written to the log. The \
+                     level decides how much detail.",
+                    LEGEND,
+                );
+                ui.add_space(8.0);
+                let log_path = crate::log::path();
+                let opened = ui
+                    .add(Key::new("open the log folder").outline(VALUE).min_width(ui.available_width()))
+                    .on_hover_text(log_path.display().to_string());
+                if opened.clicked() {
+                    acts.push(Act::RevealPath(log_path));
+                }
                 ui.add_space(8.0);
                 reading(ui, "source on disk", megabytes(source::total_used()));
                 reading(

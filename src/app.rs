@@ -3,6 +3,7 @@ use crate::skills::{self, Placed};
 use crate::{install, launcher, source};
 use egui_bench::prelude::Browser;
 use egui_bench::update::{self, Install, Release, State, Updater};
+use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Instant;
@@ -141,6 +142,9 @@ impl Hub {
         }
         egui_bench::install(&cc.egui_ctx);
         egui_extras::install_image_loaders(&cc.egui_ctx);
+        if std::env::var_os("BENCH_SUITE_TEST").is_none() {
+            crate::log::startup();
+        }
         install::sweep_self();
         let versions = install::versions();
         let slots = TOOLS
@@ -198,6 +202,9 @@ impl Hub {
             ),
         };
         hub.check(&cc.egui_ctx);
+        if let Some(storage) = cc.storage.as_deref() {
+            hub.seed_from_config(storage);
+        }
         hub
     }
 
@@ -269,6 +276,7 @@ impl Hub {
         let slot = &mut self.slots[i];
         let tool = slot.tool;
         let Some((release, package, asset)) = slot.choice(Some(target)) else {
+            log::warn!("{} has no build to install for this machine", tool.title);
             return Err(format!("{} has no build to install for this machine", tool.title));
         };
         slot.settled = false;
@@ -277,10 +285,24 @@ impl Hub {
         let keep = self.keep_source;
         let tx = self.work.0.clone();
         let kept_release = release.clone();
+        log::info!("installing {} {} ({} MB)", tool.title, version, asset.bytes / 1_000_000);
         slot.updater.install(ctx, &release, &asset, move |file| {
-            install::place(tool, target, &package, &version, file)?;
-            if keep && let Some(warning) = install::keep_source(tool, &kept_release) {
-                let _ = tx.send((warning, true));
+            let mut span = crate::log::Span::start(&format!("download {} {}", tool.name, version));
+            let placed = install::place(tool, target, &package, &version, file);
+            match &placed {
+                Ok(()) => span.done(),
+                Err(e) => span.failed(e),
+            }
+            placed?;
+            if keep {
+                let mut span = crate::log::Span::start(&format!("keep the source of {}", tool.name));
+                match install::keep_source(tool, &kept_release) {
+                    None => span.done(),
+                    Some(warning) => {
+                        span.failed(&warning);
+                        let _ = tx.send((warning, true));
+                    }
+                }
             }
             Ok(())
         });
@@ -434,6 +456,7 @@ impl Hub {
         let Some(exe) = slot.exe.clone() else {
             return Err(format!("{title} is not installed"));
         };
+        let mut span = crate::log::Span::start(&format!("launch {title}"));
         let path = path.map(|p| std::fs::canonicalize(&p).unwrap_or(p));
         let mut cmd = Command::new(&exe);
         let log = install::log(slot.tool);
@@ -456,7 +479,12 @@ impl Hub {
             cmd.env(crate::disks::TOOLS_DIR_ENV, dir);
         }
         no_console(&mut cmd);
-        let child = cmd.spawn().map_err(|e| format!("{title} would not start: {e}"))?;
+        let child = cmd.spawn().map_err(|e| {
+            span.failed(&e.to_string());
+            format!("{title} would not start: {e}")
+        })?;
+        span.done();
+        log::info!("started {title} at {}", exe.display());
         slot.running.push(child);
         let what = match &path {
             Some(p) => format!("opened {} in {title}", file_label(p)),
@@ -550,7 +578,10 @@ impl Hub {
         for act in acts {
             match act {
                 Act::Launch(i, path) => self.launch(i, path),
-                Act::Forget(i) => self.slots[i].recent.clear(),
+                Act::Forget(i) => {
+                    self.slots[i].recent.clear();
+                    log::info!("forgot the recent files of {}", self.slots[i].tool.name);
+                }
                 Act::Install(i) => {
                     crate::system::refresh_format(ctx);
                     self.install(ctx, i)
@@ -623,6 +654,76 @@ impl Hub {
             storage.set_string(&recent_key(slot.tool), list.join("\n"));
         }
     }
+
+    fn seed_from_config(&mut self, storage: &dyn eframe::Storage) {
+        let seeded = storage.get_string("config.seeded").is_some();
+        let file = crate::config::read();
+        let get = |key: &str| file.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
+        if !seeded {
+            if let Some(value) = get("source.keep") {
+                self.keep_source = value != "0";
+            }
+            if let Some(value) = get("agent.open") {
+                self.agent.open = value == "1";
+            }
+            if let Some(value) = get("filter")
+                && let Some(filter) = filter_of(&value)
+            {
+                self.filter = filter;
+            }
+            for tool in crate::catalog::TOOLS {
+                if let Some(value) = get(&format!("recent.{}", tool.name))
+                    && let Some(slot) = self.slots.iter_mut().find(|s| s.tool.name == tool.name)
+                {
+                    slot.recent = value.lines().map(std::path::PathBuf::from).collect::<Vec<_>>();
+                }
+            }
+        }
+    }
+
+    pub(crate) fn settings_json(&self) -> Value {
+        json!({
+            "source.keep": self.keep_source,
+            "agent.open": self.agent.open,
+            "filter": match self.filter {
+                Filter::All => "all",
+                Filter::Installed => "installed",
+                Filter::Updates => "updates",
+                Filter::Missing => "missing",
+            },
+            "log": {
+                "path": crate::log::path().display().to_string(),
+                "level": crate::log::level().map(crate::log::level_text),
+            },
+        })
+    }
+
+    pub(crate) fn set_setting(&mut self, key: &str, value: &str) -> Result<(), String> {
+        match key {
+            "source.keep" => self.keep_source = value == "1",
+            "agent.open" => self.agent.open = value == "1",
+            "filter" => {
+                self.filter =
+                    filter_of(value).ok_or_else(|| format!("filter {value:?} is not all, installed, updates or missing"))?;
+            }
+            "log.level" => {
+                crate::log::parse_level(value)
+                    .ok_or_else(|| format!("log.level {value:?} is not error, warn, info, debug or trace"))?;
+            }
+            other => return Err(format!("unknown setting {other:?}")),
+        }
+        crate::config::set(key, value)
+    }
+}
+
+fn filter_of(value: &str) -> Option<Filter> {
+    match value {
+        "all" => Some(Filter::All),
+        "installed" => Some(Filter::Installed),
+        "updates" => Some(Filter::Updates),
+        "missing" => Some(Filter::Missing),
+        _ => None,
+    }
 }
 
 fn relocate(slot: &mut Slot, versions: &[(String, String)], ctx: &egui::Context) {
@@ -641,7 +742,7 @@ fn relocate(slot: &mut Slot, versions: &[(String, String)], ctx: &egui::Context)
             // copies kept in the suite's folder get a menu entry too
             std::thread::spawn(move || {
                 if let Err(e) = launcher::ensure(tool, &exe) {
-                    eprintln!("{}: {e}", tool.name);
+                    log::warn!("{}: {e}", tool.name);
                 }
             });
         }

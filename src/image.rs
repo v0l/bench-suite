@@ -71,7 +71,7 @@ impl SecureBoot {
     }
 
     pub fn announce(&self) {
-        eprintln!("bench-suite: Secure Boot: {}", self.summary());
+        log::info!("Secure Boot: {}", self.summary());
     }
 }
 
@@ -153,7 +153,7 @@ impl Network {
                         .unwrap_or(Connectivity::Unknown);
                     let before = state.swap(now.code(), std::sync::atomic::Ordering::Relaxed);
                     if before != now.code() {
-                        eprintln!("bench-suite: network {now:?}");
+                        log::info!("network {now:?}");
                         ctx.request_repaint();
                     }
                     std::thread::sleep(POLL);
@@ -186,7 +186,7 @@ pub fn announce_first_frame() {
     }
     let uptime = std::fs::read_to_string("/proc/uptime").unwrap_or_default();
     let since_boot = uptime.split_whitespace().next().unwrap_or("?");
-    eprintln!("bench-suite: first frame {since_boot}s after kernel start");
+    log::info!("first frame {since_boot}s after kernel start");
 }
 
 pub fn gpu_report(
@@ -220,7 +220,7 @@ pub fn announce_gpu(state: Option<&eframe::egui_wgpu::RenderState>) -> String {
         }
         None => "bench-suite: gpu none | backend none | type none | driver none".to_string(),
     };
-    eprintln!("{line}");
+    log::info!("gpu {}", line.trim_start_matches("bench-suite: gpu "));
     line
 }
 

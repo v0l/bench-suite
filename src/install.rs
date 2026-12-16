@@ -7,18 +7,40 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+#[cfg(test)]
+use std::time::Instant;
+
 static VERSIONS_LOCK: Mutex<()> = Mutex::new(());
 
+pub fn base_dir() -> PathBuf {
+    if let Some(root) = std::env::var_os(crate::log::ENV_ROOT) {
+        return PathBuf::from(root);
+    }
+    dirs::data_local_dir()
+        .or_else(dirs::config_dir)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("bench-suite")
+}
+
 pub fn root() -> PathBuf {
-    dirs::data_local_dir().unwrap_or_else(std::env::temp_dir).join("bench-suite").join("tools")
+    base_dir().join("tools")
 }
 
 pub fn cache() -> PathBuf {
-    dirs::cache_dir().unwrap_or_else(std::env::temp_dir).join("bench-suite").join("releases")
+    if let Some(root) = std::env::var_os(crate::log::ENV_ROOT) {
+        return PathBuf::from(root).join("releases");
+    }
+    dirs::cache_dir()
+        .or_else(dirs::data_local_dir)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("bench-suite")
+        .join("releases")
 }
 
 pub fn log(tool: &Tool) -> PathBuf {
-    cache().parent().unwrap_or(&cache()).join("logs").join(format!("{}.log", tool.name))
+    let base = cache();
+    let base = base.parent().unwrap_or(&base);
+    base.join("logs").join(format!("{}.log", tool.name))
 }
 
 pub fn home(tool: &Tool) -> PathBuf {
@@ -84,6 +106,23 @@ pub fn place(
     version: &str,
     file: &Path,
 ) -> Result<(), String> {
+    let mut span = crate::log::Span::start(&format!("install {} {}", tool.name, version));
+    let placed = place_inner(tool, target, package, version, file);
+    match &placed {
+        Ok(()) => span.done(),
+        Err(e) => span.failed(e),
+    }
+    placed
+}
+
+fn place_inner(
+    tool: &Tool,
+    target: Target,
+    package: &Package,
+    version: &str,
+    file: &Path,
+) -> Result<(), String> {
+    log::info!("installing {} {} from {}", tool.title, version, package.name);
     match package.archive {
         Archive::Msi => {
             let msi = kept(tool);
@@ -104,9 +143,9 @@ pub fn place(
     let exe = installed(tool)
         .ok_or_else(|| format!("{} was installed but could not be found afterwards", tool.title))?;
     crate::skills::install(tool, &exe, version)?;
+    log::info!("installed {} {} with the system installer", tool.title, version);
     Ok(())
 }
-
 fn place_dmg(tool: &Tool, package: &Package, file: &Path) -> Result<(), String> {
     let staging = root().join(format!(".{}.unpack", tool.name));
     let _ = fs::remove_dir_all(&staging);
@@ -158,6 +197,7 @@ fn place_portable(
         crate::launcher::register(tool, &exe)?;
         crate::skills::install(tool, &exe, version)?;
     }
+    log::info!("installed {} {} into {}", tool.title, version, home(tool).display());
     Ok(())
 }
 
@@ -187,6 +227,17 @@ pub fn keep_source(tool: &Tool, release: &egui_bench::update::Release) -> Option
 }
 
 pub fn remove(tool: &Tool, keep_source: bool) -> Result<(), String> {
+    let mut span = crate::log::Span::start(&format!("remove {}", tool.name));
+    let result = remove_inner(tool, keep_source);
+    match &result {
+        Ok(()) => span.done(),
+        Err(e) => span.failed(e),
+    }
+    result
+}
+
+fn remove_inner(tool: &Tool, keep_source: bool) -> Result<(), String> {
+    log::info!("removing {}", tool.title);
     if let Some(exe) = installed(tool) {
         if cfg!(windows) {
             system::msi_remove(&kept(tool))?;
@@ -374,24 +425,43 @@ mod tests {
     #[test]
     #[ignore = "installs the tool named in BENCH_TOOL the way the launcher does"]
     fn the_named_tool_installs_the_way_the_launcher_does() {
+        crate::log::setup();
+        crate::log::watch_secrets(&["GITHUB_TOKEN", "GH_TOKEN"]);
         let target = Target::host().unwrap();
         let name = std::env::var("BENCH_TOOL").unwrap();
         let tool = TOOLS.iter().find(|t| t.name == name).unwrap();
+        let mut span = crate::log::Span::start(&format!("check {}", tool.name));
         let release = latest(tool.repo, Some(&cache())).unwrap();
         let (package, asset) = tool
             .packages(target, &release.tag)
             .into_iter()
             .find_map(|p| release.asset(&p.name).cloned().map(|a| (p, a)))
             .expect("no build for this machine");
+        span.done();
         println!("{} {} via {}", tool.name, release.version, package.name);
         let scratch = std::env::temp_dir().join(format!("bench-suite-test-{}", tool.name));
-        let file = download(&asset, &scratch, |_, _| {}).unwrap();
+        let started = Instant::now();
+        let file = download(&asset, &scratch, |got, total| {
+            log::debug!("downloaded {} of {} bytes", got, total.max(1));
+        })
+        .unwrap();
+        log::info!("downloaded {} in {:?}", asset.name, started.elapsed());
         place(tool, target, &package, &release.version, &file).unwrap();
         let warning = keep_source(tool, &release);
         println!("source warning: {warning:?}");
         let _ = fs::remove_dir_all(&scratch);
         println!("exe: {:?}", installed(tool).or_else(|| portable(tool)));
         println!("home: {}", home(tool).display());
+        println!("log: {}", crate::log::path().display());
+        for line in crate::log::tail(400) {
+            for name in ["GITHUB_TOKEN", "GH_TOKEN"] {
+                if let Ok(token) = std::env::var(name)
+                    && !token.is_empty()
+                {
+                    assert!(!line.contains(&token), "the {name} leaked into the log: {line}");
+                }
+            }
+        }
     }
 
     #[test]

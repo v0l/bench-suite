@@ -221,9 +221,14 @@ fn fetch_checked(
 }
 
 pub fn keep(home: &Path, tool: &Tool, release: &Release, github: &str) -> Option<String> {
+    let mut span = crate::log::Span::start(&format!("keep the source of {} {}", tool.name, release.tag));
     match fetch(home, tool.name, tool.repo, release, github) {
-        Ok(_) => None,
+        Ok(_) => {
+            span.done();
+            None
+        }
         Err(e) => {
+            span.failed(&e);
             let dir = tarballs(home);
             let _ = fs::create_dir_all(&dir);
             let _ = write_atomic(&dir.join(RETRY), &format!("{}\n{e}\n", release.tag));
@@ -239,6 +244,19 @@ pub fn retry(home: &Path) -> Option<(String, String)> {
 }
 
 pub fn extract(home: &Path, name: &str, tag: &str) -> Result<PathBuf, String> {
+    let mut span = crate::log::Span::start(&format!("extract the source of {name} {tag}"));
+    let result = extract_inner(home, name, tag);
+    match &result {
+        Ok(dir) => {
+            log::info!("source of {name} {tag} is in {}", dir.display());
+            span.done();
+        }
+        Err(e) => span.failed(e),
+    }
+    result
+}
+
+fn extract_inner(home: &Path, name: &str, tag: &str) -> Result<PathBuf, String> {
     let kept = find(home, name, tag).ok_or_else(|| format!("no source is kept for {tag}"))?;
     let dest = extracted(home, tag);
     if dest.is_dir() && fs::read_dir(&dest).is_ok_and(|mut d| d.next().is_some()) {
@@ -293,6 +311,16 @@ pub fn is_vendored(dir: &Path) -> bool {
 }
 
 pub fn vendor(dir: &Path) -> Result<(), String> {
+    let mut span = crate::log::Span::start(&format!("vendor the dependencies of {}", dir.display()));
+    let result = vendor_inner(dir);
+    match &result {
+        Ok(()) => span.done(),
+        Err(e) => span.failed(e),
+    }
+    result
+}
+
+fn vendor_inner(dir: &Path) -> Result<(), String> {
     if !is_rust(dir) {
         return Err("there is no Cargo.toml here, only Rust tools can be vendored".into());
     }
