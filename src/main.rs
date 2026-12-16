@@ -3,12 +3,15 @@
 mod agent;
 mod app;
 mod catalog;
+mod cli;
+mod config;
 mod disks;
 mod docs;
 mod guides;
 mod image;
 mod install;
 mod launcher;
+mod log;
 mod machine;
 mod page;
 mod skills;
@@ -20,16 +23,22 @@ mod view;
 #[cfg(test)]
 pub(crate) static GPU_INSTANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-fn stick_helper() -> Option<i32> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+fn stick_helper(args: &[String]) -> Option<i32> {
     (args.first().map(String::as_str) == Some(stick::HELPER_FLAG))
         .then(|| stick::run_helper(&args[1..]))
 }
 
 fn main() -> eframe::Result<()> {
-    if let Some(code) = agent::run_helper().or_else(machine::run_report).or_else(stick_helper) {
+    log::setup();
+    log::watch_secrets(&["GITHUB_TOKEN", "GH_TOKEN", "OPENAI_API_KEY", "BENCH_SUITE_TOKEN"]);
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(code) = cli::run(&args) {
         std::process::exit(code);
     }
+    if let Some(code) = agent::run_helper().or_else(machine::run_report).or_else(|| stick_helper(&args)) {
+        std::process::exit(code);
+    }
+    log::startup();
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size([1120.0, 760.0])
         .with_min_inner_size([420.0, 400.0])
