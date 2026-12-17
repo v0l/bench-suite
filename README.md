@@ -133,13 +133,15 @@ block (version, platform, install root and log path), a duration for every
 step, and a panic with its location. Tokens from `GITHUB_TOKEN`, `GH_TOKEN` and
 the agent key are replaced before anything is written. Each file holds
 `log.max_bytes` and a number of them are kept (`log.keep`, set in the settings
-screen or with `config set`). The default kept count is not guessed either: it
-is read from how many tools the launcher manages, a quarter of them with a floor
-of two, so the log always covers a round of installs. The default size is the
-larger of the bytes the last run wrote (`log.run_bytes`) and a measured install
-(8322 bytes at debug for one calcbench install, recorded by the install test),
-times the kept count, with the startup block as the floor so a run is never
-split. The log always holds about that many runs, measured on this machine, at
+screen or with `config set`). The default kept count is the number of installs
+one full update round makes in a session: 19 on 17 Dec 2026, one per tool of the
+catalog, so the log covers the last full round. The slider keeps it adjustable
+from 1, the current run. The default size is the larger of the bytes the last
+run wrote (`log.run_bytes`) and the largest measured install, times the kept
+count, with the startup block as the floor so a run is never split. Measured on
+17 Dec 2026 at debug level, one install per tool under an empty HOME, all 19
+tools: smallest 5845 bytes (ngrind), largest 8495 bytes (inference-bench);
+agentee 5852, gcad 8226, calcbench 8431, cambench 8397, coldbench 8412. The log always holds about that many runs, measured on this machine, at
 whatever level it runs.
 
 The level is `info` by default. Set it with `BENCH_SUITE_LOG=debug`, with

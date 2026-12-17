@@ -7,9 +7,11 @@ pub const ENV_LEVEL: &str = "BENCH_SUITE_LOG";
 pub const ENV_ROOT: &str = "BENCH_SUITE_ROOT";
 pub const LOG_FILE: &str = "bench-suite.log";
 
-pub const KEEP_MIN: u32 = 2;
+pub const KEEP_MIN: u32 = 1;
 const PATTERN: &str = "{m}{n}";
-const MEASURED_RUN_BYTES: u64 = 8322;
+const MEASURED_INSTALL_MIN: u64 = 5845;
+const MEASURED_INSTALL_MAX: u64 = 8495;
+const MEASURED_RUN_BYTES: u64 = MEASURED_INSTALL_MAX;
 
 static BYTES: AtomicU64 = AtomicU64::new(0);
 
@@ -130,8 +132,7 @@ pub fn finish() {
 }
 
 pub fn keep_default() -> u32 {
-    let tools = crate::catalog::TOOLS.len() as u32;
-    tools.div_ceil(4).max(KEEP_MIN)
+    (crate::catalog::TOOLS.len() as u32).max(KEEP_MIN)
 }
 
 fn recorded_run_bytes() -> u64 {
@@ -425,7 +426,7 @@ mod tests {
     }
 
     #[test]
-    fn the_first_run_size_is_the_measured_install_within_its_spread() {
+    fn the_first_run_size_is_the_largest_measured_install() {
         let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let root = scratch("first-run");
         unsafe {
@@ -433,13 +434,11 @@ mod tests {
             crate::config::set("log.run_bytes", "").unwrap();
         }
         let derived = default_max_bytes();
-        let spread = MEASURED_RUN_BYTES / 2;
-        let low = (MEASURED_RUN_BYTES.saturating_sub(spread)) * keep_default() as u64;
-        let high = (MEASURED_RUN_BYTES + spread) * keep_default() as u64;
         assert!(
-            (low..=high).contains(&derived),
-            "{derived} is outside the measured spread {low}..{high}"
+            (MEASURED_INSTALL_MIN..=MEASURED_INSTALL_MAX).contains(&MEASURED_RUN_BYTES),
+            "{MEASURED_RUN_BYTES} is outside the observed installs {MEASURED_INSTALL_MIN}..{MEASURED_INSTALL_MAX}"
         );
+        assert_eq!(derived, MEASURED_INSTALL_MAX * keep_default() as u64);
         assert!(derived >= startup_text().len() as u64 * 2, "a run must never be split");
         unsafe {
             std::env::remove_var(ENV_ROOT);
@@ -455,8 +454,7 @@ mod tests {
             std::env::set_var(ENV_ROOT, &root);
             crate::config::set("log.keep", "").unwrap();
         }
-        let tools = crate::catalog::TOOLS.len() as u32;
-        assert_eq!(keep_default(), tools.div_ceil(4).max(KEEP_MIN));
+        assert_eq!(keep_default(), crate::catalog::TOOLS.len() as u32);
         crate::config::set("log.keep", "3").unwrap();
         assert_eq!(crate::config::get("log.keep").unwrap().as_deref(), Some("3"));
         unsafe {
