@@ -11,7 +11,7 @@ Every tool is meant to ship a `.deb` to apt.v0l.io and a `<name>-bin` package to
 | cycler | cycler | cycler-bin | v0l/cycler | published | not published |
 | antenna-toolbox | antenna-toolbox | antenna-toolbox-bin | v0l/antenna-toolbox | published | not published |
 | inference-bench | inference-bench | inference-bench-bin | v0l/inference-bench | published | not published |
-| inverterbench | inverterbench | inverterbench-bin | v0l/inverterbench | not published | not published |
+| inverterbench | inverterbench | inverterbench-bin | v0l/inverterbench | published | not published |
 | mailbench | mailbench | mailbench-bin | v0l/mailbench | published | not published |
 | ngrind | ngrind | ngrind-bin | v0l/ngrind | not published | not published |
 | radio-tool | radio-tool | radio-tool-bin | v0l/radio_tool | not published | not published |
@@ -27,4 +27,6 @@ Every tool is meant to ship a `.deb` to apt.v0l.io and a `<name>-bin` package to
 | kids-free-games | kids-free-games | kids-free-games-bin | v0l/kids-free-games | not published | not published |
 | bench-suite | bench-suite | bench-suite-bin | v0l/bench-suite | not published | not published |
 
-The apt API user `bench-suite` does not exist yet, so the apt step fails until it is created and `APT_API_USER` and `APT_API_PASSWORD` are set on the repo. The AUR step is skipped until `AUR_SSH_KEY` is set.
+Every tool has its apt API user, and `APT_API_USER`, `APT_API_PASSWORD` and `AUR_SSH_KEY` are set on every repo. The AUR package is created by the first push of each release. A tool's apt column turns to `published` when its package is in `https://apt.v0l.io/dists/stable/main/binary-amd64/Packages`, and its AUR column when `https://aur.archlinux.org/rpc/v5/info?arg[]=<name>` returns a result count of 1.
+
+To check the two status columns against the live repos (needs the network), run `scripts/check-packaging-table.sh` from the repo root. It reads both apt architectures and the AUR RPC, prints every row that differs and exits 1 if any does. CI runs it as a non-blocking job.
