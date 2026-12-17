@@ -35,6 +35,10 @@ Download `bench-suite` for your machine from
 curl -fsSL https://benchsuite.net/install.sh | sh
 ```
 
+On Debian and Raspberry Pi OS add the [v0l apt repository](https://apt.v0l.io) and run `sudo apt install bench-suite`. The per tool package names and the AUR names are in [docs/packaging.md](docs/packaging.md).
+
+The suite installs every tool from its own manifest and keeps that route, even for a tool that is also an apt or AUR package: the launcher's copy sits beside the tool's source tarball, and an apt or AUR copy does not.
+
 ## What it does
 
 On start it asks GitHub for the latest release of every tool and of itself.
