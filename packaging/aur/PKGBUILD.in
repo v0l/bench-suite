@@ -1,0 +1,23 @@
+pkgname=bench-suite-bin
+pkgver=@PKGVER@
+pkgrel=1
+pkgdesc='Installs, updates and starts the bench tools'
+arch=('x86_64' 'aarch64')
+url='https://github.com/v0l/bench-suite'
+license=('GPL-3.0-or-later')
+depends=('gcc-libs' 'glibc' 'libxkbcommon' 'wayland' 'libx11' 'libxcursor' 'libxi' 'libxrandr' 'mesa' 'systemd-libs' 'dbus')
+provides=('bench-suite')
+conflicts=('bench-suite')
+options=('!debug')
+source_x86_64=("bench-suite-v$pkgver-x86_64-unknown-linux-gnu.tar.gz::https://github.com/v0l/bench-suite/releases/download/v$pkgver/bench-suite-x86_64-unknown-linux-gnu.tar.gz")
+source_aarch64=("bench-suite-v$pkgver-aarch64-unknown-linux-gnu.tar.gz::https://github.com/v0l/bench-suite/releases/download/v$pkgver/bench-suite-aarch64-unknown-linux-gnu.tar.gz")
+sha256sums_x86_64=('@SHA256_X86_64@')
+sha256sums_aarch64=('@SHA256_AARCH64@')
+
+package() {
+    cd "$srcdir/bench-suite-$CARCH-unknown-linux-gnu"
+    install -Dm755 bench-suite "$pkgdir/usr/bin/bench-suite"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 bench-suite.desktop "$pkgdir/usr/share/applications/bench-suite.desktop"
+    install -Dm644 bench-suite.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/bench-suite.png"
+}
