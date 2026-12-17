@@ -53,6 +53,10 @@ pub fn run(args: &[String]) -> Option<i32> {
                 }
             },
         },
+        "--version" | "-V" => {
+            print(&format!("bench-suite {}", env!("CARGO_PKG_VERSION")), as_json);
+            0
+        }
         "--help" | "-h" | "help" => {
             print(HELP, as_json);
             0
@@ -255,6 +259,13 @@ mod tests {
         assert!(run(&args(&["log", "path"])).is_some());
         assert!(run(&args(&["log", "sideways"])).is_some());
         assert!(run(&args(&["log"])).is_some());
+    }
+
+    #[test]
+    fn the_version_flag_is_handled_and_listed() {
+        assert!(HELP.contains("--version"));
+        assert_eq!(run(&args(&["--version"])), Some(0));
+        assert_eq!(run(&args(&["-V"])), Some(0));
     }
 
     #[test]
