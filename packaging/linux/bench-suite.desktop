@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Bench Suite
+Comment=Install, update and start the bench tools
+Exec=bench-suite
+Icon=bench-suite
+Terminal=false
+Categories=Utility;

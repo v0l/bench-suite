@@ -51,6 +51,20 @@ members = ["crates/bench-disks"]
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
 
+[package.metadata.deb]
+name = "bench-suite"
+maintainer = "Kieran <kieran@harkin.me>"
+section = "utils"
+priority = "optional"
+depends = "$auto"
+extended-description = "Installs, updates and starts the bench tools, each from its own release, and keeps each tool's source tarball beside its binary."
+assets = [
+    ["target/release/bench-suite", "usr/bin/", "755"],
+    ["LICENSE", "usr/share/doc/bench-suite/copyright", "644"],
+    ["packaging/linux/bench-suite.desktop", "usr/share/applications/", "644"],
+    ["assets/icons/bench-suite-256.png", "usr/share/icons/hicolor/256x256/apps/bench-suite.png", "644"],
+]
+
 [profile.release]
 opt-level = 3
 lto = "thin"
