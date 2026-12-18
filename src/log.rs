@@ -9,7 +9,6 @@ pub const LOG_FILE: &str = "bench-suite.log";
 
 pub const KEEP_MIN: u32 = 1;
 const PATTERN: &str = "{m}{n}";
-const MEASURED_INSTALL_MIN: u64 = 5845;
 const MEASURED_INSTALL_MAX: u64 = 8495;
 const MEASURED_RUN_BYTES: u64 = MEASURED_INSTALL_MAX;
 
@@ -433,6 +432,7 @@ mod tests {
             std::env::set_var(ENV_ROOT, &root);
             crate::config::set("log.run_bytes", "").unwrap();
         }
+        const MEASURED_INSTALL_MIN: u64 = 5845;
         let derived = default_max_bytes();
         assert!(
             (MEASURED_INSTALL_MIN..=MEASURED_INSTALL_MAX).contains(&MEASURED_RUN_BYTES),
