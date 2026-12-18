@@ -133,9 +133,9 @@ block (version, platform, install root and log path), a duration for every
 step, and a panic with its location. Tokens from `GITHUB_TOKEN`, `GH_TOKEN` and
 the agent key are replaced before anything is written. Each file holds
 `log.max_bytes` and a number of them are kept (`log.keep`, set in the settings
-screen or with `config set`). The default kept count is the number of installs
-one full update round makes in a session: 19 on 17 Dec 2026, one per tool of the
-catalog, so the log covers the last full round. The slider keeps it adjustable
+screen or with `config set`). The default kept count is the number of tools in the
+catalog, 19 on 17 Dec 2026, measured as one install per tool, so the log covers
+one install of every tool. The slider keeps it adjustable
 from 1, the current run. The default size is the larger of the bytes the last
 run wrote (`log.run_bytes`) and the largest measured install, times the kept
 count, with the startup block as the floor so a run is never split. Measured on
